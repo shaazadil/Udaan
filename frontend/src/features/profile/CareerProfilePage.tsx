@@ -34,9 +34,9 @@ export const CareerProfilePage: React.FC = () => {
       setSkills(skillsList);
 
       setName(user.name);
-      setTargetRole(user.targetRole);
-      setEducation(user.education || 'B.Tech / B.E. in Computer Science & Engineering');
-      setExperience(user.experienceSummary || `Demonstrated projects, software engineering skills, and system architecture for ${user.targetRole || 'Software Engineer'}.`);
+      setTargetRole(user.targetRole || '');
+      setEducation(user.education || '');
+      setExperience(user.experienceSummary || '');
     } catch (err) {
       console.error('Failed to load profile:', err);
     } finally {

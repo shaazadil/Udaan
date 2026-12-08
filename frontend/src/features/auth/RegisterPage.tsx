@@ -13,7 +13,7 @@ export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [targetRole, setTargetRole] = useState('Full Stack Developer');
+  const [targetRole, setTargetRole] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -23,8 +23,8 @@ export const RegisterPage: React.FC = () => {
     e.preventDefault();
     setError(null);
 
-    if (!name || !email || !password) {
-      setError('Please fill in all required fields.');
+    if (!name.trim() || !email.trim() || !targetRole.trim() || !password) {
+      setError('Please fill in all required fields including your target profession or role.');
       return;
     }
 
@@ -87,7 +87,7 @@ export const RegisterPage: React.FC = () => {
             Turn Potential Into Progress.
           </h2>
           <p className="text-white/70 text-sm md:text-base leading-relaxed max-w-md">
-            Join hundreds of ambitious engineers aligning their skills with high-growth tech opportunities across India and globally.
+            Join ambitious professionals across every discipline aligning their real skills and qualifications with top opportunities worldwide.
           </p>
 
           <div className="mt-6 space-y-2.5 pt-6 border-t border-white/10 text-xs text-white/80">
@@ -148,23 +148,15 @@ export const RegisterPage: React.FC = () => {
               required
             />
 
-            <div>
-              <label className="block text-xs font-semibold text-charcoal uppercase tracking-wider mb-1.5">
-                Target Role
-              </label>
-              <select
-                value={targetRole}
-                onChange={(e) => setTargetRole(e.target.value)}
-                className="w-full bg-white text-charcoal text-sm rounded-lg border border-neutral-border px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-forest/30 focus:border-forest"
-              >
-                <option value="Senior Backend Engineer">Senior Backend Engineer</option>
-                <option value="Full Stack Developer">Full Stack Developer</option>
-                <option value="Frontend Engineer">Frontend Engineer</option>
-                <option value="Data Engineer">Data Engineer</option>
-                <option value="Machine Learning Engineer">Machine Learning Engineer</option>
-                <option value="DevOps / Cloud Engineer">DevOps / Cloud Engineer</option>
-              </select>
-            </div>
+            <Input
+              label="Target Profession / Role"
+              type="text"
+              value={targetRole}
+              onChange={(e) => setTargetRole(e.target.value)}
+              placeholder="e.g. Financial Analyst, UX Designer, Doctor, Software Engineer"
+              helperText="Enter any profession or career path across any industry."
+              required
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input

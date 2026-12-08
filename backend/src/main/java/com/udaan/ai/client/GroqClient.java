@@ -61,8 +61,8 @@ public class GroqClient {
 
             Map<String, Object> requestBody = new HashMap<>();
             requestBody.put("model", defaultModel);
-            requestBody.put("temperature", 0.3);
-            requestBody.put("max_tokens", 2048);
+            requestBody.put("temperature", 0.25);
+            requestBody.put("max_tokens", 4096);
 
             List<Map<String, String>> messages = new ArrayList<>();
             messages.add(Map.of("role", "system", "content", systemPrompt));

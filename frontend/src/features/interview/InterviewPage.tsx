@@ -50,7 +50,7 @@ export const InterviewPage: React.FC = () => {
   // Setup form states
   const [category, setCategory] = useState<InterviewCategory>('TECHNICAL');
   const [difficulty, setDifficulty] = useState<InterviewDifficulty>('INTERMEDIATE');
-  const [targetRole, setTargetRole] = useState(() => localStorage.getItem('udaan_target_role') || 'Full Stack Developer');
+  const [targetRole, setTargetRole] = useState(() => localStorage.getItem('udaan_target_role') || '');
 
   const [activeUserId, setActiveUserId] = useState<number>(() => Number(localStorage.getItem('udaan_user_id') || '1'));
 
@@ -78,7 +78,7 @@ export const InterviewPage: React.FC = () => {
     const handleUserChanged = () => {
       const newUid = Number(localStorage.getItem('udaan_user_id') || '1');
       setActiveUserId(newUid);
-      setTargetRole(localStorage.getItem('udaan_target_role') || 'Full Stack Developer');
+      setTargetRole(localStorage.getItem('udaan_target_role') || '');
       fetchSessions(newUid);
     };
     window.addEventListener('udaan_user_changed', handleUserChanged);

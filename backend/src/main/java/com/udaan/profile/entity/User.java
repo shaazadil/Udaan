@@ -21,7 +21,7 @@ public class User {
     private String passwordHash;
 
     @Column(name = "target_role", nullable = false, length = 150)
-    private String targetRole = "Full Stack Developer";
+    private String targetRole = "";
 
     @Column(length = 255)
     private String education;

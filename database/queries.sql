@@ -1,3 +1,4 @@
+
 -- =============================================================================
 -- UDAAN AI — ACADEMIC RDBMS DEMONSTRATION QUERIES
 -- Database: udaan_db

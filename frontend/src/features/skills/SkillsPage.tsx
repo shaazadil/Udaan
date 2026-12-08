@@ -94,14 +94,18 @@ export const SkillsPage: React.FC = () => {
   };
 
   const handleGenerateRoadmap = async () => {
+    const userRole = localStorage.getItem('udaan_target_role') || gapData?.targetRole || '';
+    if (!userRole.trim()) {
+      alert('Please set your Target Profession in Career Profile or analyze a job in Career Intelligence first.');
+      return;
+    }
     setIsGenerating(true);
-    const userRole = localStorage.getItem('udaan_target_role') || gapData?.targetRole || 'Full Stack Developer';
     try {
       const result = await apiClient.post<RoadmapData>(`/roadmaps?userId=${activeUserId}`, {
         targetRole: userRole,
         focusAreas: gapData?.missingSkills && gapData.missingSkills.length > 0
           ? gapData.missingSkills
-          : ['Frontend Architecture', 'Cloud Deployment', 'State Management'],
+          : [],
       });
       setActiveRoadmap(result);
     } catch (err: any) {

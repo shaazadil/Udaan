@@ -43,6 +43,25 @@ class ApiClient {
     });
   }
 
+  async postForm<T>(endpoint: string, formData: FormData): Promise<T> {
+    const url = `${BASE_URL}${endpoint}`;
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body: formData,
+      });
+      const json: ApiResponse<T> = await response.json();
+      if (!response.ok || !json.success) {
+        throw new Error(json.message || `HTTP ${response.status} Error`);
+      }
+      return json.data;
+    } catch (error: any) {
+      console.error(`API Form Error on POST ${endpoint}:`, error);
+      throw error;
+    }
+  }
+
   put<T>(endpoint: string, body?: any): Promise<T> {
     return this.request<T>(endpoint, {
       method: 'PUT',

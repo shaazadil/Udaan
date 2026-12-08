@@ -6,8 +6,10 @@ import com.udaan.career.entity.Job;
 import com.udaan.career.entity.Resume;
 import com.udaan.career.service.CareerService;
 import com.udaan.common.ApiResponse;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -17,7 +19,6 @@ import java.util.Map;
 public class CareerController {
 
     private final CareerService careerService;
-    private final Long DEFAULT_USER_ID = 1L; // User Aarav Sharma from seed data
 
     public CareerController(CareerService careerService) {
         this.careerService = careerService;
@@ -34,6 +35,15 @@ public class CareerController {
             @RequestParam(value = "userId", defaultValue = "1") Long userId,
             @RequestBody ResumeRequest request) {
         return ResponseEntity.ok(ApiResponse.ok("Resume saved successfully", careerService.saveResume(userId, request)));
+    }
+
+    @PostMapping(value = "/resumes/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<Resume>> uploadPdfResume(
+            @RequestParam(value = "userId", defaultValue = "1") Long userId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "title", required = false) String title) {
+        return ResponseEntity.ok(ApiResponse.ok("PDF resume parsed and saved successfully",
+                careerService.uploadPdfResume(userId, file, title)));
     }
 
     @GetMapping("/jobs")

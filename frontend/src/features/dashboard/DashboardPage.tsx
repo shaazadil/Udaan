@@ -58,7 +58,7 @@ export const DashboardPage: React.FC = () => {
             Welcome back, {summary?.name || 'Candidate'}.
           </h1>
           <p className="text-sm text-neutral-muted mt-1">
-            Your real-time career progress and priorities for <strong className="text-forest font-semibold">{summary?.targetRole || 'Software Engineering'}</strong>.
+            Your real-time career progress and priorities for <strong className="text-forest font-semibold">{summary?.targetRole || 'your target profession'}</strong>.
           </p>
         </div>
 

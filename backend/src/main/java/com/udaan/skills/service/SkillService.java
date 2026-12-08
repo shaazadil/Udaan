@@ -117,15 +117,29 @@ public class SkillService {
                 }
             }
         } else {
-            // Role-aware competency checks
-            String[] targetExpected;
-            String roleLower = (user.getTargetRole() != null) ? user.getTargetRole().toLowerCase() : "";
-            if (roleLower.contains("full stack") || roleLower.contains("fullstack")) {
-                targetExpected = new String[]{"React", "TypeScript", "Spring Boot", "MySQL", "RESTful API Design", "Docker", "State Management (Redux/Zustand)", "Cloud & CI/CD Pipelines"};
-            } else if (roleLower.contains("frontend") || roleLower.contains("ui") || roleLower.contains("web")) {
-                targetExpected = new String[]{"React", "TypeScript", "Next.js", "CSS Architecture", "State Management", "Performance Optimization", "Web Testing"};
-            } else {
-                targetExpected = new String[]{"Java", "Spring Boot", "MySQL", "Docker", "Distributed System Design", "Redis Caching", "Microservices Architecture"};
+            List<com.udaan.career.entity.Job> recentJobs = jobRepository.findByUserIdOrderByCreatedAtDesc(userId);
+            List<String> targetExpected = new ArrayList<>();
+            if (!recentJobs.isEmpty()) {
+                List<JobRequirement> reqs = jobRequirementRepository.findByJobId(recentJobs.get(0).getId());
+                for (JobRequirement jr : reqs) {
+                    targetExpected.add(jr.getSkill() != null ? jr.getSkill().getName() : jr.getRequirementText());
+                }
+            }
+            if (targetExpected.isEmpty() && user.getTargetRole() != null && !user.getTargetRole().isBlank()) {
+                String aiResp = groqClient.generateChatCompletion(
+                        "List 6 essential core competencies required for the role '" + user.getTargetRole() + "' in ANY industry. Return ONLY a JSON array of strings.",
+                        "Role: " + user.getTargetRole(),
+                        "SKILL", "ROLE_COMPETENCY_LOOKUP", user);
+                String clean = groqClient.extractJsonBlock(aiResp);
+                if (clean != null && clean.startsWith("[")) {
+                    try {
+                        JsonNode arr = objectMapper.readTree(clean);
+                        for (JsonNode n : arr) {
+                            String val = n.asText("").trim();
+                            if (!val.isBlank()) targetExpected.add(val);
+                        }
+                    } catch (Exception ignored) {}
+                }
             }
 
             for (String exp : targetExpected) {
@@ -162,18 +176,18 @@ public class SkillService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
 
-        String targetRole = req.getTargetRole() != null ? req.getTargetRole() : user.getTargetRole();
+        String targetRole = truncate(req.getTargetRole() != null ? req.getTargetRole() : user.getTargetRole(), 145);
         SkillGapResponse gaps = detectSkillGaps(userId, req.getJobId());
 
-        String title = "Personalized Mastery Plan: " + targetRole;
+        String title = truncate("Personalized Mastery Plan: " + targetRole, 195);
         String desc = "Structured curriculum tailored to bridge identified competency gaps in " +
                 String.join(", ", gaps.getCriticalGaps());
 
         LearningRoadmap roadmap = new LearningRoadmap(user, targetRole, title, desc);
         roadmapRepository.save(roadmap);
 
-        // Try generating milestones via Groq
-        String sysPrompt = "You are an expert Principal Engineer and Tech Educator for " + targetRole + ". Return a JSON array of 4 ordered learning milestones strictly tailored to " + targetRole + " to bridge competency gaps. Format strictly as a JSON array of objects with keys: title, conceptExplanation, stepOrder, estimatedHours, practiceTask, skillName.";
+        // Try generating milestones via Groq across any profession
+        String sysPrompt = "You are an expert Mentor and Curriculum Designer for the profession '" + targetRole + "'. Return a JSON array of 4 ordered learning milestones strictly tailored to '" + targetRole + "' across whatever domain it belongs to (business, healthcare, law, design, marketing, finance, engineering, etc.). Format strictly as a JSON array of objects with keys: title, conceptExplanation, stepOrder, estimatedHours, practiceTask, skillName.";
         String userPrompt = "Target Role: " + targetRole + "\n" +
                 "Missing Skills: " + String.join(", ", gaps.getCriticalGaps()) + "\n" +
                 "Partial Skills: " + String.join(", ", gaps.getPartialSkills()) + "\n" +
@@ -191,13 +205,12 @@ public class SkillService {
                     String mConcept = item.path("conceptExplanation").asText("In-depth study of foundational principles.");
                     int mStep = item.path("stepOrder").asInt(1);
                     int mHours = item.path("estimatedHours").asInt(8);
-                    String mTask = item.path("practiceTask").asText("Build a demo module.");
-                    String mSkillName = item.path("skillName").asText("Engineering");
+                    String mTask = item.path("practiceTask").asText("Complete a practical case study.");
+                    String mSkillName = item.path("skillName").asText(targetRole);
 
-                    Skill skill = skillRepository.findByNameIgnoreCase(mSkillName)
-                            .orElseGet(() -> skillRepository.save(new Skill(mSkillName, "General", "Roadmap skill")));
+                    Skill skill = findOrCreateSkill(mSkillName, "General", "Roadmap skill");
 
-                    RoadmapMilestone rm = new RoadmapMilestone(roadmap, skill, mTitle, mStep, mHours, mConcept, mTask);
+                    RoadmapMilestone rm = new RoadmapMilestone(roadmap, skill, truncate(mTitle, 250), mStep, mHours, mConcept, mTask);
                     milestoneRepository.save(rm);
                 }
                 parsedAiMilestones = true;
@@ -205,55 +218,55 @@ public class SkillService {
         }
 
         if (!parsedAiMilestones) {
-            // High quality deterministic role-tailored milestones
             List<String> skillsToTeach = new ArrayList<>(gaps.getCriticalGaps());
             if (skillsToTeach.isEmpty()) {
-                String roleLower = targetRole.toLowerCase();
-                if (roleLower.contains("full stack") || roleLower.contains("fullstack")) {
-                    skillsToTeach.addAll(List.of("Full-Stack State Management & React Query", "Advanced Spring Boot REST & DTO Architecture", "Docker Containerization & CI/CD", "End-to-End Testing & Performance Profiling"));
-                } else if (roleLower.contains("frontend") || roleLower.contains("ui") || roleLower.contains("web")) {
-                    skillsToTeach.addAll(List.of("React Reconciliation & Fiber Internals", "Core Web Vitals & Bundle Optimization", "TypeScript Advanced Generics & State", "Automated Component & E2E Testing"));
-                } else {
-                    skillsToTeach.addAll(List.of("Distributed Caching with Redis", "Docker Pipelines & Container Security", "Apache Kafka Message Brokers", "Advanced Database Indexing & Query Plans"));
-                }
+                skillsToTeach.addAll(List.of(
+                        targetRole + " Core Foundations",
+                        "Applied Case Studies in " + targetRole,
+                        "Industry Tools & Workflows for " + targetRole,
+                        "Portfolio & Real-World Execution"
+                ));
             }
 
             int step = 1;
             for (String sName : skillsToTeach.subList(0, Math.min(4, skillsToTeach.size()))) {
-                Skill skill = skillRepository.findByNameIgnoreCase(sName)
-                        .orElseGet(() -> skillRepository.save(new Skill(sName, "General", "Discovered skill")));
+                Skill skill = findOrCreateSkill(sName, "General", "Discovered skill");
 
-                String concept = "Master the design patterns, concurrency implications, and architectural tradeoffs of " + sName + ".";
-                String task = "Implement a working GitHub repo demonstrating production-ready " + sName + " with automated unit and integration tests.";
+                String concept = "Master the core frameworks, standards, and practical decision-making principles of " + sName + ".";
+                String task = "Complete a documented portfolio case study demonstrating applied proficiency in " + sName + " for " + targetRole + ".";
 
-                RoadmapMilestone rm = new RoadmapMilestone(roadmap, skill, "Mastering " + sName, step, 8 + (step * 2), concept, task);
+                RoadmapMilestone rm = new RoadmapMilestone(roadmap, skill, truncate("Mastering " + sName, 250), step, 8 + (step * 2), concept, task);
                 milestoneRepository.save(rm);
                 step++;
             }
         }
 
-        // Recommend associated practical project tailored to role
-        String roleLower = targetRole.toLowerCase();
-        String projTitle = roleLower.contains("full stack")
-                ? "Full Stack Career Intelligence Platform (React + Spring Boot)"
-                : (roleLower.contains("frontend")
-                ? "Design System & High-Performance Web Dashboard (Next.js + TypeScript)"
-                : "Scalable High-Throughput Microservices Engine (Java + Redis)");
-
-        String projDesc = roleLower.contains("full stack")
-                ? "Full-stack application with a typed component UI, secure REST API, MySQL relational schema, and automated CI/CD pipeline."
-                : (roleLower.contains("frontend")
-                ? "Production-ready web application showcasing accessible component design, sub-second LCP, and real-time state synchronization."
-                : "Distributed backend architecture with horizontal scalability, caching strategies, and resilient error recovery mechanisms.");
+        // Recommend associated practical capstone tailored to role
+        String projTitle = truncate("Applied Portfolio Capstone: " + targetRole, 195);
+        String projDesc = "Real-world case study and practical portfolio project demonstrating core competencies required for " + targetRole + ".";
+        String rawTechs = gaps.getCriticalGaps().isEmpty() ? targetRole : String.join(", ", gaps.getCriticalGaps());
+        String projTechs = truncate(rawTechs, 295);
 
         Project project = new Project(user, roadmap,
                 projTitle,
                 projDesc,
-                String.join(", ", gaps.getCriticalGaps()),
+                projTechs,
                 Project.ProjectStatus.PLANNED);
         projectRepository.save(project);
 
         return buildRoadmapResponse(roadmap);
+    }
+
+    private Skill findOrCreateSkill(String rawName, String category, String description) {
+        String cleanName = truncate(rawName != null && !rawName.isBlank() ? rawName.trim() : "General Competency", 95);
+        return skillRepository.findByNameIgnoreCase(cleanName)
+                .orElseGet(() -> skillRepository.save(new Skill(cleanName, truncate(category, 75), truncate(description, 490))));
+    }
+
+    private String truncate(String val, int maxLen) {
+        if (val == null) return "";
+        String trimmed = val.trim();
+        return trimmed.length() <= maxLen ? trimmed : trimmed.substring(0, maxLen - 3) + "...";
     }
 
     @Transactional

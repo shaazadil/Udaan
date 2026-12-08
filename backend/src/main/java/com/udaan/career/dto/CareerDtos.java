@@ -44,6 +44,7 @@ public class CareerDtos {
         private String experienceLevel;
         private String education;
         private String userDeclaredSkills;
+        private String customResumeTitle;
         private String customResumeText;
         private String customJobTitle;
         private String customCompanyName;
@@ -62,6 +63,8 @@ public class CareerDtos {
         public void setEducation(String education) { this.education = education; }
         public String getUserDeclaredSkills() { return userDeclaredSkills; }
         public void setUserDeclaredSkills(String userDeclaredSkills) { this.userDeclaredSkills = userDeclaredSkills; }
+        public String getCustomResumeTitle() { return customResumeTitle; }
+        public void setCustomResumeTitle(String customResumeTitle) { this.customResumeTitle = customResumeTitle; }
         public String getCustomResumeText() { return customResumeText; }
         public void setCustomResumeText(String customResumeText) { this.customResumeText = customResumeText; }
         public String getCustomJobTitle() { return customJobTitle; }
@@ -77,10 +80,14 @@ public class CareerDtos {
     public static class AnalysisResponse {
         private Long id;
         private Long resumeId;
+        private String resumeTitle;
         private Long jobId;
         private String jobTitle;
         private String companyName;
         private BigDecimal compatibilityScore;
+        private List<String> requiredQualifications;
+        private String requirementSource;
+        private String qualificationSummary;
         private List<String> matchingSkills;
         private List<String> missingSkills;
         private String recommendations;
@@ -91,6 +98,8 @@ public class CareerDtos {
         public void setId(Long id) { this.id = id; }
         public Long getResumeId() { return resumeId; }
         public void setResumeId(Long resumeId) { this.resumeId = resumeId; }
+        public String getResumeTitle() { return resumeTitle; }
+        public void setResumeTitle(String resumeTitle) { this.resumeTitle = resumeTitle; }
         public Long getJobId() { return jobId; }
         public void setJobId(Long jobId) { this.jobId = jobId; }
         public String getJobTitle() { return jobTitle; }
@@ -99,6 +108,12 @@ public class CareerDtos {
         public void setCompanyName(String companyName) { this.companyName = companyName; }
         public BigDecimal getCompatibilityScore() { return compatibilityScore; }
         public void setCompatibilityScore(BigDecimal compatibilityScore) { this.compatibilityScore = compatibilityScore; }
+        public List<String> getRequiredQualifications() { return requiredQualifications; }
+        public void setRequiredQualifications(List<String> requiredQualifications) { this.requiredQualifications = requiredQualifications; }
+        public String getRequirementSource() { return requirementSource; }
+        public void setRequirementSource(String requirementSource) { this.requirementSource = requirementSource; }
+        public String getQualificationSummary() { return qualificationSummary; }
+        public void setQualificationSummary(String qualificationSummary) { this.qualificationSummary = qualificationSummary; }
         public List<String> getMatchingSkills() { return matchingSkills; }
         public void setMatchingSkills(List<String> matchingSkills) { this.matchingSkills = matchingSkills; }
         public List<String> getMissingSkills() { return missingSkills; }

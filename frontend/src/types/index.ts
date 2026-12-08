@@ -78,10 +78,14 @@ export interface JobRequirement {
 export interface ResumeAnalysis {
   id: number;
   resumeId: number;
+  resumeTitle?: string;
   jobId: number;
   jobTitle?: string;
   companyName?: string;
   compatibilityScore: number;
+  requiredQualifications?: string[];
+  requirementSource?: string;
+  qualificationSummary?: string;
   matchingSkills: string[];
   missingSkills: string[];
   recommendations: string;

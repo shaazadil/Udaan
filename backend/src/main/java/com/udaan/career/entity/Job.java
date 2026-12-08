@@ -1,5 +1,6 @@
 package com.udaan.career.entity;
 
+
 import com.udaan.profile.entity.User;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;

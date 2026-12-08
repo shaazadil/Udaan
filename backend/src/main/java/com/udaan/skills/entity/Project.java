@@ -1,5 +1,6 @@
 package com.udaan.skills.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.udaan.profile.entity.User;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -12,10 +13,12 @@ public class Project {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "roadmap_id")
     private LearningRoadmap roadmap;

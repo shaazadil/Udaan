@@ -6,10 +6,10 @@ import { Input } from '../../components/ui/Input';
 
 export const SettingsPage: React.FC = () => {
   const [userName, setUserName] = useState(
-    localStorage.getItem('udaan_user_name') || 'Aarav Sharma'
+    localStorage.getItem('udaan_user_name') || ''
   );
   const [targetRole, setTargetRole] = useState(
-    localStorage.getItem('udaan_target_role') || 'Senior Backend Engineer'
+    localStorage.getItem('udaan_target_role') || ''
   );
   const [savedSuccess, setSavedSuccess] = useState(false);
 

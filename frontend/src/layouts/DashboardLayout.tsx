@@ -30,17 +30,17 @@ export const DashboardLayout: React.FC = () => {
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   // Dynamic user state synchronized with localStorage
-  const [userId, setUserId] = useState(localStorage.getItem('udaan_user_id') || '3');
-  const [userName, setUserName] = useState(localStorage.getItem('udaan_user_name') || 'Shaaz Adil');
-  const [targetRole, setTargetRole] = useState(localStorage.getItem('udaan_target_role') || 'Full Stack Developer');
+  const [userId, setUserId] = useState(localStorage.getItem('udaan_user_id') || '1');
+  const [userName, setUserName] = useState(localStorage.getItem('udaan_user_name') || 'Candidate');
+  const [targetRole, setTargetRole] = useState(localStorage.getItem('udaan_target_role') || 'Not set');
 
   const [allUsers, setAllUsers] = useState<UserItem[]>([]);
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
 
   const syncUser = () => {
-    setUserId(localStorage.getItem('udaan_user_id') || '3');
-    setUserName(localStorage.getItem('udaan_user_name') || 'Shaaz Adil');
-    setTargetRole(localStorage.getItem('udaan_target_role') || 'Full Stack Developer');
+    setUserId(localStorage.getItem('udaan_user_id') || '1');
+    setUserName(localStorage.getItem('udaan_user_name') || 'Candidate');
+    setTargetRole(localStorage.getItem('udaan_target_role') || 'Not set');
   };
 
   useEffect(() => {
