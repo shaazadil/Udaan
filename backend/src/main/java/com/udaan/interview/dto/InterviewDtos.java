@@ -10,6 +10,8 @@ public class InterviewDtos {
         private String category = "TECHNICAL";
         private String difficulty = "INTERMEDIATE";
         private String targetRole;
+        private String topic;
+        private Integer questionCount = 3;
 
         public Long getJobId() { return jobId; }
         public void setJobId(Long jobId) { this.jobId = jobId; }
@@ -19,6 +21,10 @@ public class InterviewDtos {
         public void setDifficulty(String difficulty) { this.difficulty = difficulty; }
         public String getTargetRole() { return targetRole; }
         public void setTargetRole(String targetRole) { this.targetRole = targetRole; }
+        public String getTopic() { return topic; }
+        public void setTopic(String topic) { this.topic = topic; }
+        public Integer getQuestionCount() { return questionCount; }
+        public void setQuestionCount(Integer questionCount) { this.questionCount = questionCount; }
     }
 
     public static class SubmitAnswerRequest {
@@ -119,5 +125,50 @@ public class InterviewDtos {
         public void setConceptsToRevise(String conceptsToRevise) { this.conceptsToRevise = conceptsToRevise; }
         public String getFollowUpQuestion() { return followUpQuestion; }
         public void setFollowUpQuestion(String followUpQuestion) { this.followUpQuestion = followUpQuestion; }
+    }
+
+    public static class ChatHistoryItem {
+        private String role; // "interviewer" or "candidate"
+        private String content;
+
+        public String getRole() { return role; }
+        public void setRole(String role) { this.role = role; }
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+    }
+
+    public static class ChatTurnRequest {
+        private Long questionId;
+        private String userMessage;
+        private List<ChatHistoryItem> history;
+        private Boolean concludeQuestion = false;
+
+        public Long getQuestionId() { return questionId; }
+        public void setQuestionId(Long questionId) { this.questionId = questionId; }
+        public String getUserMessage() { return userMessage; }
+        public void setUserMessage(String userMessage) { this.userMessage = userMessage; }
+        public List<ChatHistoryItem> getHistory() { return history; }
+        public void setHistory(List<ChatHistoryItem> history) { this.history = history; }
+        public Boolean getConcludeQuestion() { return concludeQuestion; }
+        public void setConcludeQuestion(Boolean concludeQuestion) { this.concludeQuestion = concludeQuestion; }
+    }
+
+    public static class ChatTurnResponse {
+        private Long questionId;
+        private String interviewerMessage;
+        private String decisionalFocus;
+        private boolean questionCompleted;
+        private EvaluationDto evaluation;
+
+        public Long getQuestionId() { return questionId; }
+        public void setQuestionId(Long questionId) { this.questionId = questionId; }
+        public String getInterviewerMessage() { return interviewerMessage; }
+        public void setInterviewerMessage(String interviewerMessage) { this.interviewerMessage = interviewerMessage; }
+        public String getDecisionalFocus() { return decisionalFocus; }
+        public void setDecisionalFocus(String decisionalFocus) { this.decisionalFocus = decisionalFocus; }
+        public boolean isQuestionCompleted() { return questionCompleted; }
+        public void setQuestionCompleted(boolean questionCompleted) { this.questionCompleted = questionCompleted; }
+        public EvaluationDto getEvaluation() { return evaluation; }
+        public void setEvaluation(EvaluationDto evaluation) { this.evaluation = evaluation; }
     }
 }

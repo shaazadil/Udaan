@@ -43,6 +43,13 @@ public class InterviewController {
         return ResponseEntity.ok(ApiResponse.ok("Answer evaluated", interviewService.submitAnswer(id, request)));
     }
 
+    @PostMapping("/interviews/{id}/chat")
+    public ResponseEntity<ApiResponse<ChatTurnResponse>> processChatTurn(
+            @PathVariable Long id,
+            @RequestBody ChatTurnRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok("Chat turn processed", interviewService.processChatTurn(id, request)));
+    }
+
     @PostMapping("/interviews/{id}/complete")
     public ResponseEntity<ApiResponse<SessionResponse>> completeSession(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok("Interview completed", interviewService.completeSession(id)));

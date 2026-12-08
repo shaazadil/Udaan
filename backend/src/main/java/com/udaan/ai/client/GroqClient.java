@@ -55,38 +55,60 @@ public class GroqClient {
         }
 
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(activeKey);
-
-            Map<String, Object> requestBody = new HashMap<>();
-            requestBody.put("model", defaultModel);
-            requestBody.put("temperature", 0.25);
-            requestBody.put("max_tokens", 4096);
-
-            List<Map<String, String>> messages = new ArrayList<>();
-            messages.add(Map.of("role", "system", "content", systemPrompt));
-            messages.add(Map.of("role", "user", "content", userPrompt));
-            requestBody.put("messages", messages);
-
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-            ResponseEntity<String> response = restTemplate.exchange(apiUrl, HttpMethod.POST, entity, String.class);
-
-            long duration = System.currentTimeMillis() - startTime;
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                JsonNode root = objectMapper.readTree(response.getBody());
-                String content = root.path("choices").get(0).path("message").path("content").asText();
-                recordInteraction(user, module, operationType, defaultModel, (int) duration, "SUCCESS", null);
-                return content;
-            } else {
-                recordInteraction(user, module, operationType, defaultModel, (int) duration, "ERROR", "HTTP " + response.getStatusCode());
-                return null;
+            return invokeGroqModel(activeKey, defaultModel, systemPrompt, userPrompt, module, operationType, user, startTime);
+        } catch (org.springframework.web.client.HttpClientErrorException.TooManyRequests rateEx) {
+            String fallbackModel = "llama-3.3-70b-versatile";
+            if (!fallbackModel.equalsIgnoreCase(defaultModel)) {
+                log.warn("Groq TPM rate limit hit on [{}]; retrying with fallback model [{}]", defaultModel, fallbackModel);
+                try {
+                    return invokeGroqModel(activeKey, fallbackModel, systemPrompt, userPrompt, module, operationType, user, startTime);
+                } catch (Exception retryEx) {
+                    long duration = System.currentTimeMillis() - startTime;
+                    log.error("Groq fallback model invocation failed for [{}]: {}", operationType, retryEx.getMessage());
+                    recordInteraction(user, module, operationType, fallbackModel, (int) duration, "ERROR", retryEx.getMessage());
+                    return null;
+                }
             }
+            long duration = System.currentTimeMillis() - startTime;
+            log.error("Groq API rate limited for operation [{}]: {}", operationType, rateEx.getMessage());
+            recordInteraction(user, module, operationType, defaultModel, (int) duration, "ERROR", rateEx.getMessage());
+            return null;
         } catch (Exception ex) {
             long duration = System.currentTimeMillis() - startTime;
             log.error("Groq API invocation failed for operation [{}]: {}", operationType, ex.getMessage());
             recordInteraction(user, module, operationType, defaultModel, (int) duration, "ERROR", ex.getMessage());
+            return null;
+        }
+    }
+
+    private String invokeGroqModel(String activeKey, String modelName, String systemPrompt, String userPrompt,
+                                   String module, String operationType, User user, long startTime) throws Exception {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(activeKey);
+
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put("model", modelName);
+        requestBody.put("temperature", 0.25);
+        requestBody.put("max_tokens", 4096);
+
+        List<Map<String, String>> messages = new ArrayList<>();
+        messages.add(Map.of("role", "system", "content", systemPrompt));
+        messages.add(Map.of("role", "user", "content", userPrompt));
+        requestBody.put("messages", messages);
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+        ResponseEntity<String> response = restTemplate.exchange(apiUrl, HttpMethod.POST, entity, String.class);
+
+        long duration = System.currentTimeMillis() - startTime;
+
+        if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+            JsonNode root = objectMapper.readTree(response.getBody());
+            String content = root.path("choices").get(0).path("message").path("content").asText();
+            recordInteraction(user, module, operationType, modelName, (int) duration, "SUCCESS", null);
+            return content;
+        } else {
+            recordInteraction(user, module, operationType, modelName, (int) duration, "ERROR", "HTTP " + response.getStatusCode());
             return null;
         }
     }
