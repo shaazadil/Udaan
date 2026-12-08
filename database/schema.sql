@@ -400,3 +400,36 @@ CREATE TABLE ai_interactions (
     INDEX idx_ai_module (module),
     INDEX idx_ai_created (created_at)
 ) ENGINE=InnoDB;
+
+-- =============================================================================
+-- 21. DOUBT_SESSIONS
+-- Persistent AI Powered Doubt Solving conversation threads
+-- =============================================================================
+CREATE TABLE doubt_sessions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    target_role VARCHAR(150) NULL,
+    topic VARCHAR(150) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_doubt_sessions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_doubt_sessions_user (user_id),
+    INDEX idx_doubt_sessions_updated (updated_at)
+) ENGINE=InnoDB;
+
+-- =============================================================================
+-- 22. DOUBT_MESSAGES
+-- Individual persistent messages inside a doubt-solving thread
+-- =============================================================================
+CREATE TABLE doubt_messages (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    session_id BIGINT NOT NULL,
+    sender_role ENUM('USER', 'ASSISTANT') NOT NULL,
+    content LONGTEXT NOT NULL,
+    topic VARCHAR(150) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_doubt_messages_session FOREIGN KEY (session_id) REFERENCES doubt_sessions(id) ON DELETE CASCADE,
+    INDEX idx_doubt_messages_session (session_id),
+    INDEX idx_doubt_messages_created (created_at)
+) ENGINE=InnoDB;

@@ -14,6 +14,7 @@ import {
   IconSignOut,
   IconClose,
   IconRefresh,
+  IconSparkles,
 } from '../components/brand/Icons';
 import { Badge } from '../components/ui/Badge';
 
@@ -72,6 +73,7 @@ export const DashboardLayout: React.FC = () => {
     { label: 'Skill Intelligence', to: '/skills', icon: <IconSkills size={18} /> },
     { label: 'Interview Intelligence', to: '/interviews', icon: <IconInterviews size={18} /> },
     { label: 'Knowledge Intelligence', to: '/knowledge', icon: <IconKnowledge size={18} /> },
+    { label: 'AI Powered Doubt Solving', to: '/doubts', icon: <IconSparkles size={18} /> },
     { label: 'Career Profile', to: '/profile', icon: <IconProfile size={18} /> },
     { label: 'History & Insights', to: '/history', icon: <IconHistory size={18} /> },
     { label: 'Settings', to: '/settings', icon: <IconSettings size={18} /> },

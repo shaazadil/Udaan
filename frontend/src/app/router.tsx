@@ -12,6 +12,7 @@ import { CareerPage } from '../features/career/CareerPage';
 import { SkillsPage } from '../features/skills/SkillsPage';
 import { InterviewPage } from '../features/interview/InterviewPage';
 import { KnowledgePage } from '../features/knowledge/KnowledgePage';
+import { DoubtSolvingPage } from '../features/doubts/DoubtSolvingPage';
 import { CareerProfilePage } from '../features/profile/CareerProfilePage';
 import { HistoryPage } from '../features/history/HistoryPage';
 import { SettingsPage } from '../features/profile/SettingsPage';
@@ -66,6 +67,10 @@ export const router = createBrowserRouter([
       {
         path: '/knowledge',
         element: <KnowledgePage />,
+      },
+      {
+        path: '/doubts',
+        element: <DoubtSolvingPage />,
       },
       {
         path: '/profile',
