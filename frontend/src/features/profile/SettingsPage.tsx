@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Card, CardHeader } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
 import { Input } from '../../components/ui/Input';
+import { useTheme, type ThemePreference } from '../../context/ThemeContext';
+import { IconSun, IconMoon } from '../../components/brand/Icons';
 
 export const SettingsPage: React.FC = () => {
+  const { theme, setTheme } = useTheme();
   const [userName, setUserName] = useState(
     localStorage.getItem('udaan_user_name') || ''
   );
@@ -31,7 +33,7 @@ export const SettingsPage: React.FC = () => {
           Console Settings
         </h1>
         <p className="text-sm text-neutral-muted mt-1">
-          Candidate workspace preferences, local session parameters, and backend connectivity.
+          Manage your workspace display preferences and career goals.
         </p>
       </div>
 
@@ -66,36 +68,58 @@ export const SettingsPage: React.FC = () => {
         </form>
       </Card>
 
-      {/* Backend & Database Connectivity */}
+      {/* Appearance & Theme */}
       <Card>
         <CardHeader
-          title="Backend Architecture Status"
-          subtitle="Verified active connections to Spring Boot 3 and MySQL 8.4"
+          title="Workspace Appearance"
+          subtitle="Choose your preferred workspace theme across all modules"
         />
-        <div className="space-y-3 text-xs">
-          <div className="flex items-center justify-between p-3 bg-ivory rounded-lg border border-neutral-border">
-            <div>
-              <span className="font-semibold text-charcoal">Java Spring Boot 3.3.4</span>
-              <p className="text-neutral-muted">REST API running at http://localhost:8080/api</p>
-            </div>
-            <Badge variant="forest">Online</Badge>
-          </div>
-
-          <div className="flex items-center justify-between p-3 bg-ivory rounded-lg border border-neutral-border">
-            <div>
-              <span className="font-semibold text-charcoal">MySQL 8.4 Enterprise Engine</span>
-              <p className="text-neutral-muted">20 relational tables schema active in udaan_db</p>
-            </div>
-            <Badge variant="forest">Connected</Badge>
-          </div>
-
-          <div className="flex items-center justify-between p-3 bg-ivory rounded-lg border border-neutral-border">
-            <div>
-              <span className="font-semibold text-charcoal">Groq AI Acceleration</span>
-              <p className="text-neutral-muted">Model: openai/gpt-oss-120b for grounded RAG and interviews</p>
-            </div>
-            <Badge variant="forest">Active</Badge>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
+          {(
+            [
+              {
+                id: 'light' as ThemePreference,
+                title: 'Light Mode',
+                desc: 'Warm ivory paper and forest ink',
+                icon: <IconSun size={16} />,
+              },
+              {
+                id: 'dark' as ThemePreference,
+                title: 'Dark Mode',
+                desc: 'Deep obsidian surfaces with warm gold',
+                icon: <IconMoon size={16} />,
+              },
+            ]
+          ).map((opt) => {
+            const active = theme === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTheme(opt.id)}
+                className={`p-3.5 rounded-xl border text-left transition-colors ${
+                  active
+                    ? 'bg-forest-surface border-forest text-charcoal'
+                    : 'bg-ivory/60 border-neutral-border hover:bg-ivory-warm text-charcoal'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className={active ? 'text-forest' : 'text-neutral-muted'}>
+                    {opt.icon}
+                  </span>
+                  {active && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-forest">
+                      Active
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs font-semibold text-charcoal">{opt.title}</div>
+                <div className="text-[11px] text-neutral-muted mt-0.5 leading-snug">
+                  {opt.desc}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </Card>
     </div>

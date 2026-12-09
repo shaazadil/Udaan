@@ -3,8 +3,12 @@ package com.udaan.doubts.service;
 import com.udaan.ai.client.GroqClient;
 import com.udaan.career.entity.Job;
 import com.udaan.career.entity.JobRequirement;
+import com.udaan.career.entity.Resume;
+import com.udaan.career.entity.ResumeAnalysis;
 import com.udaan.career.repository.JobRepository;
 import com.udaan.career.repository.JobRequirementRepository;
+import com.udaan.career.repository.ResumeAnalysisRepository;
+import com.udaan.career.repository.ResumeRepository;
 import com.udaan.doubts.dto.DoubtDtos.*;
 import com.udaan.doubts.entity.DoubtMessage;
 import com.udaan.doubts.entity.DoubtSession;
@@ -18,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class DoubtService {
@@ -25,6 +30,8 @@ public class DoubtService {
     private final DoubtSessionRepository sessionRepository;
     private final DoubtMessageRepository messageRepository;
     private final UserRepository userRepository;
+    private final ResumeRepository resumeRepository;
+    private final ResumeAnalysisRepository resumeAnalysisRepository;
     private final JobRepository jobRepository;
     private final JobRequirementRepository jobRequirementRepository;
     private final GroqClient groqClient;
@@ -32,12 +39,16 @@ public class DoubtService {
     public DoubtService(DoubtSessionRepository sessionRepository,
                         DoubtMessageRepository messageRepository,
                         UserRepository userRepository,
+                        ResumeRepository resumeRepository,
+                        ResumeAnalysisRepository resumeAnalysisRepository,
                         JobRepository jobRepository,
                         JobRequirementRepository jobRequirementRepository,
                         GroqClient groqClient) {
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
+        this.resumeRepository = resumeRepository;
+        this.resumeAnalysisRepository = resumeAnalysisRepository;
         this.jobRepository = jobRepository;
         this.jobRequirementRepository = jobRequirementRepository;
         this.groqClient = groqClient;
@@ -73,11 +84,11 @@ public class DoubtService {
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
 
         String cleanQuestion = req.getQuestion().trim();
+        CandidateContext ctx = buildCandidateContext(user);
+
         String requestedRole = req.getTargetRole() != null && !req.getTargetRole().isBlank()
                 ? truncate(req.getTargetRole().trim(), 145)
-                : (user.getTargetRole() != null && !user.getTargetRole().isBlank()
-                    ? truncate(user.getTargetRole().trim(), 145)
-                    : "Target Profession");
+                : ctx.targetRole;
         String requestedTopic = req.getTopic() != null && !req.getTopic().isBlank()
                 ? truncate(req.getTopic().trim(), 145)
                 : null;
@@ -86,65 +97,42 @@ public class DoubtService {
         if (req.getSessionId() != null) {
             session = sessionRepository.findById(req.getSessionId())
                     .orElseThrow(() -> new IllegalArgumentException("Doubt session not found: " + req.getSessionId()));
-            if (!requestedRole.isBlank() && (session.getTargetRole() == null || !session.getTargetRole().equals(requestedRole))) {
-                session.setTargetRole(requestedRole);
-            }
-            if (requestedTopic != null) {
-                session.setTopic(requestedTopic);
-            }
         } else {
             session = new DoubtSession();
             session.setUser(user);
             session.setTargetRole(requestedRole);
-            session.setTopic(requestedTopic != null ? requestedTopic : "General Doubt");
-            String autoTitle = requestedTopic != null
-                    ? requestedTopic + " (" + requestedRole + ")"
-                    : cleanQuestion;
-            session.setTitle(truncate(autoTitle, 190));
+            session.setTopic(requestedTopic);
+            String titleBase = cleanQuestion.length() > 65 ? cleanQuestion.substring(0, 62) + "..." : cleanQuestion;
+            session.setTitle(truncate(titleBase, 190));
             session = sessionRepository.save(session);
         }
 
         String activeTopic = requestedTopic != null ? requestedTopic : session.getTopic();
 
-        // Persist user message immediately
         DoubtMessage userMsg = new DoubtMessage(session, DoubtMessage.SenderRole.USER, cleanQuestion, activeTopic);
         userMsg = messageRepository.save(userMsg);
 
-        // Gather user's target job & required skills context from MySQL
-        String jobContext = buildTargetJobContext(userId, session.getTargetRole());
         String threadContext = buildRecentThreadContext(session.getId(), userMsg.getId());
 
-        String sysPrompt = "You are Udaan AI Doubt-Solving Mentor—an expert, patient subject-matter coach across ALL professions and industries.\n" +
-                "The candidate is seeking the role: '" + session.getTargetRole() + "' and has a doubt about topic/skill: '" + (activeTopic != null ? activeTopic : "Job Skills") + "'.\n\n" +
-                "FORMATTING RULES (CRITICAL FOR CLEAN, SPACED READABILITY):\n" +
-                "1. Always use clean, well-spaced sections separated by blank lines.\n" +
-                "2. Keep paragraphs short (2-3 sentences max) so nothing looks cramped.\n" +
-                "3. Organize explanations cleanly with plain section headers and numbered/bulleted steps like:\n" +
-                "   Core Concept\n" +
-                "   <brief intuitive explanation>\n\n" +
-                "   Step-by-Step Breakdown\n" +
-                "   1. ...\n" +
-                "   2. ...\n\n" +
-                "   Practical Example\n" +
-                "   <concrete real-world example relevant to '" + session.getTargetRole() + "'>\n\n" +
-                "   Key Takeaway for Your Target Role\n" +
-                "   • <1-2 takeaways>\n" +
-                "4. Do NOT wrap text in messy raw Markdown asterisks (**), hash headers (###), or code fences unless writing an actual short code/formula snippet.\n" +
-                "5. Directly solve their doubt with clarity and zero fluff.";
+        String sysPrompt = "You are Udaan AI Doubt-Solving Assistant—a knowledgeable, approachable mentor who helps candidates master the exact skills and concepts needed for their target role.\n" +
+                "You ALREADY have the candidate's profile, uploaded resume, target job, required skills, and identified skill gaps below—use that context automatically without asking them to repeat it.\n\n" +
+                "FORMATTING & STYLE RULES:\n" +
+                "1. Respond conversationally and clearly like an expert chatbot mentor.\n" +
+                "2. Keep paragraphs short (2-3 sentences max) with blank lines between sections so text feels airy and easy to scan.\n" +
+                "3. Structure longer explanations cleanly using plain section titles (e.g., Core Concept, Step-by-Step Explanation, Practical Example, How This Applies to Your Role) and numbered/bulleted lists.\n" +
+                "4. Avoid ugly raw Markdown clutter like **bold** stars or ### hashes.\n" +
+                "5. Tailor examples to the candidate's target profession (" + requestedRole + ") and background from their resume.";
 
         StringBuilder userPrompt = new StringBuilder();
-        if (!jobContext.isBlank()) {
-            userPrompt.append("Candidate's Target Job & Required Skills in Database:\n").append(jobContext).append("\n\n");
-        }
+        userPrompt.append(ctx.promptSummary).append("\n");
         if (!threadContext.isBlank()) {
-            userPrompt.append("Previous Messages in This Doubt Thread:\n").append(threadContext).append("\n\n");
+            userPrompt.append("\nPrevious Conversation in This Chat:\n").append(threadContext).append("\n");
         }
-        userPrompt.append("Topic / Subject: ").append(activeTopic != null ? activeTopic : "General").append("\n");
-        userPrompt.append("Candidate's Doubt:\n").append(cleanQuestion);
+        userPrompt.append("\nCandidate's Question:\n").append(cleanQuestion);
 
         String aiAnswer = groqClient.generateChatCompletion(sysPrompt, userPrompt.toString(), "DOUBTS", "DOUBT_SOLVING", user);
         if (aiAnswer == null || aiAnswer.isBlank()) {
-            aiAnswer = buildFallbackAnswer(session.getTargetRole(), activeTopic, cleanQuestion);
+            aiAnswer = buildFallbackAnswer(requestedRole, cleanQuestion);
         } else {
             aiAnswer = normalizeCleanSpacing(aiAnswer);
         }
@@ -162,23 +150,62 @@ public class DoubtService {
         return reply;
     }
 
-    private String buildTargetJobContext(Long userId, String targetRole) {
-        List<Job> jobs = jobRepository.findByUserIdOrderByCreatedAtDesc(userId);
-        if (jobs.isEmpty()) return "";
-        Job latestJob = jobs.get(0);
-        List<JobRequirement> reqs = jobRequirementRepository.findByJobId(latestJob.getId());
+    private CandidateContext buildCandidateContext(User user) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Target Job: ").append(latestJob.getJobTitle()).append(" at ").append(latestJob.getCompanyName()).append("\n");
-        if (!reqs.isEmpty()) {
-            sb.append("Required Skills / Qualifications: ");
-            List<String> labels = new ArrayList<>();
-            for (JobRequirement jr : reqs) {
-                labels.add(jr.getRequirementText() != null ? jr.getRequirementText()
-                        : (jr.getSkill() != null ? jr.getSkill().getName() : ""));
-            }
-            sb.append(String.join(", ", labels));
+        sb.append("Candidate Name: ").append(user.getName()).append("\n");
+
+        List<Job> jobs = jobRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
+        String effectiveRole = (user.getTargetRole() != null && !user.getTargetRole().isBlank())
+                ? user.getTargetRole().trim()
+                : (!jobs.isEmpty() ? jobs.get(0).getJobTitle() : "Target Profession");
+        sb.append("Target Profession / Role: ").append(effectiveRole).append("\n");
+
+        if (user.getEducation() != null && !user.getEducation().isBlank()) {
+            sb.append("Education: ").append(user.getEducation()).append("\n");
         }
-        return sb.toString();
+
+        // Latest Target Job & Required Skills
+        if (!jobs.isEmpty()) {
+            Job latestJob = jobs.get(0);
+            sb.append("Target Company & Job: ").append(latestJob.getJobTitle())
+                    .append(" at ").append(latestJob.getCompanyName()).append("\n");
+            List<JobRequirement> reqs = jobRequirementRepository.findByJobId(latestJob.getId());
+            if (!reqs.isEmpty()) {
+                List<String> reqLabels = new ArrayList<>();
+                for (JobRequirement jr : reqs) {
+                    reqLabels.add(jr.getRequirementText() != null ? jr.getRequirementText()
+                            : (jr.getSkill() != null ? jr.getSkill().getName() : ""));
+                }
+                sb.append("Required Job Skills & Qualifications: ").append(String.join(", ", reqLabels)).append("\n");
+            }
+        }
+
+        // Latest Resume Analysis (Matched vs Missing skills)
+        List<ResumeAnalysis> analyses = resumeAnalysisRepository.findByResumeUserIdOrderByCreatedAtDesc(user.getId());
+        if (!analyses.isEmpty()) {
+            ResumeAnalysis latestAnalysis = analyses.get(0);
+            if (latestAnalysis.getMatchingSkills() != null && !latestAnalysis.getMatchingSkills().isBlank()) {
+                sb.append("Verified Resume Strengths: ").append(latestAnalysis.getMatchingSkills()).append("\n");
+            }
+            if (latestAnalysis.getMissingSkills() != null && !latestAnalysis.getMissingSkills().isBlank()) {
+                sb.append("Missing Skills / Areas to Learn: ").append(latestAnalysis.getMissingSkills()).append("\n");
+            }
+        }
+
+        // Active / Latest Resume Excerpt
+        Optional<Resume> activeResume = resumeRepository.findFirstByUserIdAndIsActiveTrue(user.getId());
+        Resume resume = activeResume.orElseGet(() -> {
+            List<Resume> all = resumeRepository.findByUserIdOrderByVersionNumberDesc(user.getId());
+            return all.isEmpty() ? null : all.get(0);
+        });
+        if (resume != null && resume.getRawText() != null && !resume.getRawText().isBlank()) {
+            String snippet = resume.getRawText().length() > 2000
+                    ? resume.getRawText().substring(0, 2000) + "..."
+                    : resume.getRawText();
+            sb.append("\nCandidate's Resume Context:\n").append(snippet).append("\n");
+        }
+
+        return new CandidateContext(truncate(effectiveRole, 145), sb.toString());
     }
 
     private String buildRecentThreadContext(Long sessionId, Long excludeMessageId) {
@@ -189,31 +216,28 @@ public class DoubtService {
         for (int i = start; i < msgs.size(); i++) {
             DoubtMessage m = msgs.get(i);
             if (m.getId().equals(excludeMessageId)) continue;
-            sb.append(m.getSenderRole() == DoubtMessage.SenderRole.USER ? "Candidate: " : "Mentor: ")
+            sb.append(m.getSenderRole() == DoubtMessage.SenderRole.USER ? "Candidate: " : "Assistant: ")
                     .append(m.getContent()).append("\n\n");
         }
         return sb.toString().trim();
     }
 
     private String normalizeCleanSpacing(String raw) {
-        String cleaned = raw.replace("\r\n", "\n")
+        return raw.replace("\r\n", "\n")
                 .replaceAll("(?m)^#{1,6}\\s*", "")
                 .replace("**", "")
                 .replaceAll("\n{3,}", "\n\n")
                 .trim();
-        return cleaned;
     }
 
-    private String buildFallbackAnswer(String role, String topic, String question) {
-        String subject = (topic != null && !topic.isBlank()) ? topic : "this topic";
+    private String buildFallbackAnswer(String role, String question) {
         return "Core Concept\n" +
-                "Your question touches an essential competency in " + subject + " for " + role + ".\n\n" +
-                "How to Approach This Doubt\n" +
-                "1. Break \"" + question + "\" down into the underlying principles, rules, or tools involved in " + subject + ".\n" +
-                "2. Connect how those principles are applied in real day-to-day workflows for a " + role + ".\n" +
-                "3. Practice applying it with a concrete case example and verify common edge cases.\n\n" +
-                "Key Takeaway\n" +
-                "• The AI mentor service is temporarily unreachable, so please retry shortly for a complete AI-generated walkthrough.";
+                "Let's break down your question in the context of " + role + ".\n\n" +
+                "How to Approach This\n" +
+                "1. Identify the underlying principles or rules behind: \"" + question + "\".\n" +
+                "2. Connect those concepts directly to practical scenarios encountered by a " + role + ".\n\n" +
+                "Note\n" +
+                "• The AI service is temporarily unreachable—please resend your question shortly for a full walkthrough.";
     }
 
     private DoubtSessionDto mapSessionDto(DoubtSession s, boolean includeMessages) {
@@ -252,4 +276,6 @@ public class DoubtService {
         String t = val.trim();
         return t.length() <= maxLen ? t : t.substring(0, maxLen - 3) + "...";
     }
+
+    private record CandidateContext(String targetRole, String promptSummary) {}
 }

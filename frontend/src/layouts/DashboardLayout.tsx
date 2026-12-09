@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { apiClient } from '../services/apiClient';
+import { useTheme } from '../context/ThemeContext';
 import {
   UdaanLogo,
   IconOverview,
@@ -15,8 +16,9 @@ import {
   IconClose,
   IconRefresh,
   IconSparkles,
+  IconSun,
+  IconMoon,
 } from '../components/brand/Icons';
-import { Badge } from '../components/ui/Badge';
 
 interface UserItem {
   id: number;
@@ -28,6 +30,7 @@ interface UserItem {
 export const DashboardLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { isDark, toggleTheme } = useTheme();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   // Dynamic user state synchronized with localStorage
@@ -88,16 +91,15 @@ export const DashboardLayout: React.FC = () => {
   const currentTitle = currentNav ? currentNav.label : 'Candidate Console';
 
   return (
-    <div className="min-h-screen bg-ivory text-charcoal font-sans flex antialiased">
+    <div className={`min-h-screen bg-ivory text-charcoal font-sans flex antialiased transition-colors duration-200 ${isDark ? 'udaan-obsidian' : ''}`}>
       {/* =======================================================================
           SIDEBAR — PERSISTENT DESKTOP NAVIGATION
-          Clean warm ivory / white surface, neutral border, forest-green indicator
           ======================================================================= */}
       <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-neutral-border flex-shrink-0 z-30">
         {/* Brand Header */}
         <div className="p-6 border-b border-neutral-border">
           <NavLink to="/dashboard" className="focus:outline-none">
-            <UdaanLogo size={32} variant="dark" showTagline={true} />
+            <UdaanLogo size={32} variant={isDark ? 'dark' : 'light'} showTagline={true} />
           </NavLink>
         </div>
 
@@ -155,7 +157,7 @@ export const DashboardLayout: React.FC = () => {
           {isSwitcherOpen && (
             <div className="absolute bottom-full left-4 right-4 mb-2 bg-white rounded-xl border border-neutral-border shadow-elevated p-2 z-50 space-y-1">
               <span className="text-[10px] uppercase font-bold text-neutral-muted px-2 py-1 block">
-                MySQL Registered Users
+                Switch Account
               </span>
               {allUsers.map((u) => (
                 <button
@@ -212,7 +214,7 @@ export const DashboardLayout: React.FC = () => {
           />
           <div className="relative w-72 bg-white flex flex-col h-full z-10 border-r border-neutral-border shadow-elevated">
             <div className="p-5 border-b border-neutral-border flex items-center justify-between">
-              <UdaanLogo size={28} variant="dark" />
+              <UdaanLogo size={28} variant={isDark ? 'dark' : 'light'} />
               <button
                 onClick={() => setIsMobileNavOpen(false)}
                 className="text-neutral-muted hover:text-charcoal p-1"
@@ -283,10 +285,17 @@ export const DashboardLayout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            <Badge variant="forest" size="sm" icon={<span className="w-1.5 h-1.5 rounded-full bg-forest animate-pulse" />}>
-              MySQL 8.4 Connected
-            </Badge>
-            <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-neutral-border">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-border bg-ivory/70 hover:bg-ivory-warm text-xs font-medium text-charcoal transition-colors focus:outline-none"
+            >
+              {isDark ? <IconSun size={14} className="text-saffron" /> : <IconMoon size={14} className="text-neutral-muted" />}
+              <span className="hidden sm:inline">{isDark ? 'Light Mode' : 'Dark Mode'}</span>
+            </button>
+            <div className="hidden sm:flex items-center gap-2">
               <span className="text-xs font-semibold text-charcoal bg-forest-surface px-2.5 py-1 rounded-md border border-forest/20">
                 {userName} · {targetRole}
               </span>

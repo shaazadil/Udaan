@@ -84,3 +84,215 @@
   font-size: clamp(1rem, 1.2vw + 0.2rem, 1.25rem);
   line-height: 1.6;
 }
+
+/* =============================================================================
+   OBSIDIAN & WARM GOLD DARK THEME (Scoped strictly to workspace layouts)
+   ============================================================================= */
+.udaan-obsidian {
+  color-scheme: dark;
+  background-color: #0D0F0E;
+  color: #F2EFE9;
+}
+
+.udaan-obsidian ::selection {
+  background-color: #DCA25D;
+  color: #0D0F0E;
+}
+
+/* Native dark scrollbars inside obsidian workspace */
+.udaan-obsidian ::-webkit-scrollbar-track {
+  background: #0D0F0E;
+}
+
+.udaan-obsidian ::-webkit-scrollbar-thumb {
+  background: #272C28;
+}
+
+.udaan-obsidian ::-webkit-scrollbar-thumb:hover {
+  background: #DCA25D;
+}
+
+/* Canvas & Surface Hierarchy */
+.udaan-obsidian .bg-ivory {
+  background-color: #0D0F0E;
+}
+
+.udaan-obsidian .bg-ivory\/60,
+.udaan-obsidian .bg-ivory\/70 {
+  background-color: #111412;
+}
+
+.udaan-obsidian .bg-ivory-warm,
+.udaan-obsidian .hover\:bg-ivory-warm:hover,
+.udaan-obsidian .hover\:bg-ivory:hover,
+.udaan-obsidian .hover\:bg-ivory\/50:hover {
+  background-color: #1A1E1B;
+}
+
+.udaan-obsidian .bg-white,
+.udaan-obsidian .bg-white\/95,
+.udaan-obsidian .bg-white\/70,
+.udaan-obsidian .hover\:bg-white\/70:hover,
+.udaan-obsidian .focus-within\:bg-white:focus-within {
+  background-color: #141715;
+}
+
+/* Hairline Borders */
+.udaan-obsidian .border-neutral-border,
+.udaan-obsidian .border-neutral-border\/60,
+.udaan-obsidian .border-neutral-border\/70,
+.udaan-obsidian .border-neutral-border\/80,
+.udaan-obsidian .divide-neutral-border\/60 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #252A26;
+}
+
+.udaan-obsidian .hover\:border-neutral-border-dark:hover {
+  border-color: #363D37;
+}
+
+/* Typography */
+.udaan-obsidian .text-charcoal {
+  color: #F2EFE9;
+}
+
+.udaan-obsidian .text-neutral-muted,
+.udaan-obsidian .text-neutral-muted\/70,
+.udaan-obsidian .placeholder\:text-neutral-muted::placeholder,
+.udaan-obsidian .placeholder\:text-neutral-muted\/70::placeholder {
+  color: #9D9A91;
+}
+
+.udaan-obsidian .text-neutral-subtle {
+  color: #77746C;
+}
+
+/* Warm Gold Accents & Interactive Actions */
+.udaan-obsidian .text-forest {
+  color: #DCA25D;
+}
+
+.udaan-obsidian .hover\:text-forest:hover {
+  color: #E8B878;
+}
+
+.udaan-obsidian .hover\:text-charcoal:hover {
+  color: #F2EFE9;
+}
+
+.udaan-obsidian .bg-forest-surface,
+.udaan-obsidian .bg-forest-surface\/50,
+.udaan-obsidian .bg-forest-surface\/60,
+.udaan-obsidian .hover\:bg-forest-surface:hover {
+  background-color: rgba(220, 162, 93, 0.11);
+}
+
+.udaan-obsidian .bg-forest-deep {
+  background-color: #181B18;
+  color: #F2EFE9;
+}
+
+.udaan-obsidian .bg-forest {
+  background-color: #C9914A;
+}
+
+.udaan-obsidian .bg-forest.text-white,
+.udaan-obsidian button.bg-forest {
+  color: #0D0F0E;
+  font-weight: 600;
+}
+
+.udaan-obsidian .hover\:bg-forest-deep:hover,
+.udaan-obsidian .hover\:bg-forest-dark:hover {
+  background-color: #DCA25D;
+}
+
+.udaan-obsidian .border-forest,
+.udaan-obsidian .hover\:border-forest:hover,
+.udaan-obsidian .focus\:border-forest:focus,
+.udaan-obsidian .focus-within\:border-forest:focus-within {
+  border-color: #DCA25D;
+}
+
+.udaan-obsidian .border-forest\/20,
+.udaan-obsidian .border-forest\/25,
+.udaan-obsidian .border-forest\/30,
+.udaan-obsidian .border-forest\/40,
+.udaan-obsidian .hover\:border-forest\/40:hover,
+.udaan-obsidian .hover\:border-forest\/50:hover,
+.udaan-obsidian .hover\:border-forest\/60:hover {
+  border-color: rgba(220, 162, 93, 0.30);
+}
+
+.udaan-obsidian .focus\:ring-forest:focus,
+.udaan-obsidian .focus-visible\:ring-forest:focus-visible {
+  --tw-ring-color: rgba(220, 162, 93, 0.35);
+}
+
+.udaan-obsidian .focus-within\:ring-forest\/15:focus-within {
+  --tw-ring-color: rgba(220, 162, 93, 0.18);
+}
+
+/* Saffron & Status Tokens */
+.udaan-obsidian .bg-saffron-subtle {
+  background-color: rgba(220, 162, 93, 0.14);
+}
+
+.udaan-obsidian .text-saffron-deep,
+.udaan-obsidian .text-saffron {
+  color: #E3B06F;
+}
+
+.udaan-obsidian .bg-status-success-bg,
+.udaan-obsidian .bg-status-success-bg\/70 {
+  background-color: rgba(52, 211, 153, 0.11);
+}
+
+.udaan-obsidian .text-status-success {
+  color: #6EE7B7;
+}
+
+.udaan-obsidian .border-status-success\/20 {
+  border-color: rgba(110, 231, 183, 0.25);
+}
+
+.udaan-obsidian .bg-status-warning-bg,
+.udaan-obsidian .bg-status-warning-bg\/70 {
+  background-color: rgba(245, 158, 11, 0.11);
+}
+
+.udaan-obsidian .text-status-warning {
+  color: #FBBF24;
+}
+
+.udaan-obsidian .border-status-warning\/20 {
+  border-color: rgba(251, 191, 36, 0.25);
+}
+
+.udaan-obsidian .bg-status-error-bg,
+.udaan-obsidian .bg-status-error-bg\/60 {
+  background-color: rgba(248, 113, 113, 0.12);
+}
+
+.udaan-obsidian .text-status-error {
+  color: #FCA5A5;
+}
+
+.udaan-obsidian .border-status-error\/20 {
+  border-color: rgba(252, 165, 165, 0.25);
+}
+
+/* Native Select Options & Subtle Elevation */
+.udaan-obsidian select,
+.udaan-obsidian option {
+  background-color: #141715;
+  color: #F2EFE9;
+}
+
+.udaan-obsidian .shadow-subtle,
+.udaan-obsidian .shadow-card {
+  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.55);
+}
+
+.udaan-obsidian .shadow-elevated {
+  box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.72);
+}

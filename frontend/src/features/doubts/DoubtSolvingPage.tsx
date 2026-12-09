@@ -5,13 +5,7 @@ import {
   IconSend,
   IconPlus,
   IconTrash,
-  IconRefresh,
-  IconBookOpen,
 } from '../../components/brand/Icons';
-import { Card, CardHeader } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
-import { Input, Textarea } from '../../components/ui/Input';
 
 interface DoubtMessageDto {
   id: number;
@@ -38,20 +32,15 @@ interface DoubtReplyResponse {
   assistantMessage: DoubtMessageDto;
 }
 
-interface GapContext {
-  targetRole?: string;
-  missingSkills?: string[];
-  criticalGaps?: string[];
-  demonstratedSkills?: string[];
-}
-
 const SECTION_HEADINGS = new Set([
   'core concept',
   'step-by-step breakdown',
+  'step-by-step explanation',
   'practical example',
+  'how this applies to your role',
   'key takeaway',
   'key takeaway for your target role',
-  'how to approach this doubt',
+  'how to approach this',
   'summary',
   'common pitfalls',
 ]);
@@ -64,7 +53,7 @@ const FormattedMentorMessage: React.FC<{ content: string }> = ({ content }) => {
     .filter(Boolean);
 
   return (
-    <div className="space-y-4 text-[14px] text-charcoal leading-7">
+    <div className="space-y-4 text-[14.5px] text-charcoal leading-7">
       {blocks.map((block, bIdx) => {
         const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
         if (lines.length === 0) return null;
@@ -72,7 +61,10 @@ const FormattedMentorMessage: React.FC<{ content: string }> = ({ content }) => {
         const firstLineLower = lines[0].replace(/[:\-]+$/, '').trim().toLowerCase();
         const isHeadingBlock =
           SECTION_HEADINGS.has(firstLineLower) ||
-          (lines.length > 1 && lines[0].length < 48 && !lines[0].endsWith('.') && !/^\d+\.|^[•\-*]/.test(lines[0]));
+          (lines.length > 1 &&
+            lines[0].length < 48 &&
+            !lines[0].endsWith('.') &&
+            !/^\d+\.|^[•\-*]/.test(lines[0]));
 
         const heading = isHeadingBlock ? lines[0].replace(/:$/, '') : null;
         const bodyLines = isHeadingBlock ? lines.slice(1) : lines;
@@ -92,7 +84,7 @@ const FormattedMentorMessage: React.FC<{ content: string }> = ({ content }) => {
                     key={lIdx}
                     className={
                       isList
-                        ? 'pl-3 border-l-2 border-forest/25 text-charcoal leading-7'
+                        ? 'pl-3.5 border-l-2 border-forest/25 text-charcoal leading-7'
                         : 'text-charcoal leading-7'
                     }
                   >
@@ -111,10 +103,9 @@ const FormattedMentorMessage: React.FC<{ content: string }> = ({ content }) => {
 export const DoubtSolvingPage: React.FC = () => {
   const [sessions, setSessions] = useState<DoubtSessionDto[]>([]);
   const [activeSession, setActiveSession] = useState<DoubtSessionDto | null>(null);
-  const [targetRole, setTargetRole] = useState(() => localStorage.getItem('udaan_target_role') || '');
-  const [topic, setTopic] = useState('');
+  const [optimisticUserMsg, setOptimisticUserMsg] = useState<string | null>(null);
   const [questionInput, setQuestionInput] = useState('');
-  const [suggestedSkills, setSuggestedSkills] = useState<string[]>([]);
+  const [targetRole, setTargetRole] = useState(() => localStorage.getItem('udaan_target_role') || '');
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
@@ -131,8 +122,6 @@ export const DoubtSolvingPage: React.FC = () => {
     try {
       const full = await apiClient.get<DoubtSessionDto>(`/doubts/${sessionId}`);
       setActiveSession(full);
-      if (full.targetRole) setTargetRole(full.targetRole);
-      if (full.topic) setTopic(full.topic);
       localStorage.setItem(getActiveStorageKey(uid), String(full.id));
     } catch (err) {
       console.error('Failed to load doubt thread:', err);
@@ -143,25 +132,8 @@ export const DoubtSolvingPage: React.FC = () => {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const [sessionsList, gapData] = await Promise.all([
-        apiClient.get<DoubtSessionDto[]>(`/doubts?userId=${uid}`),
-        apiClient.get<GapContext>(`/skills/gap-analysis?userId=${uid}`).catch(() => null),
-      ]);
-
+      const sessionsList = await apiClient.get<DoubtSessionDto[]>(`/doubts?userId=${uid}`);
       setSessions(sessionsList);
-
-      if (gapData) {
-        if (gapData.targetRole) {
-          setTargetRole((prev) => prev || gapData.targetRole || '');
-        }
-        const combined = [
-          ...(gapData.criticalGaps || []),
-          ...(gapData.missingSkills || []),
-          ...(gapData.demonstratedSkills || []),
-        ];
-        const unique = Array.from(new Set(combined.filter(Boolean))).slice(0, 10);
-        setSuggestedSkills(unique);
-      }
 
       const rememberedId = Number(localStorage.getItem(getActiveStorageKey(uid)) || '0');
       const targetToLoad =
@@ -173,7 +145,7 @@ export const DoubtSolvingPage: React.FC = () => {
         setActiveSession(null);
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Unable to load saved doubt chats.');
+      setErrorMsg(err.message || 'Unable to load saved chats.');
     } finally {
       setIsLoading(false);
     }
@@ -185,7 +157,6 @@ export const DoubtSolvingPage: React.FC = () => {
       const newUid = Number(localStorage.getItem('udaan_user_id') || '1');
       setActiveUserId(newUid);
       setTargetRole(localStorage.getItem('udaan_target_role') || '');
-      setTopic('');
       setActiveSession(null);
       loadDoubtsWorkspace(newUid);
     };
@@ -195,12 +166,12 @@ export const DoubtSolvingPage: React.FC = () => {
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [activeSession?.messages?.length, isSending]);
+  }, [activeSession?.messages?.length, optimisticUserMsg, isSending]);
 
-  const handleStartNewThread = () => {
+  const handleStartNewChat = () => {
     setActiveSession(null);
-    setTopic('');
     setQuestionInput('');
+    setOptimisticUserMsg(null);
     setErrorMsg(null);
     localStorage.removeItem(getActiveStorageKey(activeUserId));
   };
@@ -220,33 +191,35 @@ export const DoubtSolvingPage: React.FC = () => {
         }
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to delete chat thread.');
+      setErrorMsg(err.message || 'Failed to delete chat.');
     }
   };
 
-  const handleSendDoubt = async () => {
-    const cleanQ = questionInput.trim();
+  const handleSendDoubt = async (overrideQuestion?: string) => {
+    const cleanQ = (overrideQuestion ?? questionInput).trim();
     if (!cleanQ || isSending) return;
 
     setErrorMsg(null);
+    setOptimisticUserMsg(cleanQ);
+    if (!overrideQuestion) setQuestionInput('');
     setIsSending(true);
 
     try {
       const res = await apiClient.post<DoubtReplyResponse>(`/doubts/ask?userId=${activeUserId}`, {
         sessionId: activeSession?.id || null,
-        targetRole: targetRole.trim() || undefined,
-        topic: topic.trim() || undefined,
         question: cleanQ,
       });
 
+      setOptimisticUserMsg(null);
       setActiveSession(res.session);
-      setQuestionInput('');
       localStorage.setItem(getActiveStorageKey(activeUserId), String(res.session.id));
 
       const updatedSessions = await apiClient.get<DoubtSessionDto[]>(`/doubts?userId=${activeUserId}`);
       setSessions(updatedSessions);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to resolve doubt. Please try again.');
+      setOptimisticUserMsg(null);
+      setQuestionInput(cleanQ);
+      setErrorMsg(err.message || 'Failed to get response. Please try again.');
     } finally {
       setIsSending(false);
     }
@@ -255,228 +228,175 @@ export const DoubtSolvingPage: React.FC = () => {
   const messages = activeSession?.messages || [];
 
   return (
-    <div className="space-y-6 font-sans">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-neutral-border">
-        <div>
-          <span className="text-xs uppercase font-semibold tracking-wider text-forest">
-            AI Mentor &amp; Concept Clarity
-          </span>
-          <h1 className="text-2xl md:text-3xl font-serif font-bold text-charcoal mt-0.5">
-            AI Powered Doubt Solving
-          </h1>
-          <p className="text-sm text-neutral-muted mt-1">
-            Ask any conceptual or practical doubt about the skills required for your target job. All conversations are permanently saved in MySQL.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => loadDoubtsWorkspace(activeUserId)}
-            icon={<IconRefresh size={14} />}
+    <div className="h-[calc(100vh-8.25rem)] min-h-[540px] flex flex-col md:flex-row rounded-2xl border border-neutral-border bg-white overflow-hidden shadow-subtle font-sans">
+      {/* Left Sidebar Rail: Saved Chat History */}
+      <aside className="w-full md:w-72 flex-shrink-0 border-b md:border-b-0 md:border-r border-neutral-border bg-ivory/70 flex flex-col max-h-48 md:max-h-none">
+        <div className="p-3.5 border-b border-neutral-border">
+          <button
+            type="button"
+            onClick={handleStartNewChat}
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-forest text-white text-xs font-semibold hover:bg-forest-dark transition-colors shadow-subtle"
           >
-            Refresh
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            onClick={handleStartNewThread}
-            icon={<IconPlus size={14} />}
-          >
-            New Doubt Chat
-          </Button>
-        </div>
-      </div>
-
-      {errorMsg && (
-        <div className="p-3.5 rounded-xl bg-status-error-bg text-status-error border border-status-error/20 text-xs">
-          {errorMsg}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Sidebar: Saved Chat History */}
-        <div className="lg:col-span-4 space-y-4">
-          <Card>
-            <CardHeader
-              title={`Saved Doubt Chats (${sessions.length})`}
-              subtitle="Persisted automatically—safe across refresh"
-              action={
-                <Button size="sm" variant="outline" onClick={handleStartNewThread} icon={<IconPlus size={13} />}>
-                  New
-                </Button>
-              }
-            />
-
-            <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
-              {isLoading && (
-                <div className="text-xs text-neutral-muted py-4 text-center">
-                  Loading saved conversations...
-                </div>
-              )}
-
-              {!isLoading && sessions.length === 0 && (
-                <div className="p-4 rounded-xl bg-ivory border border-neutral-border text-xs text-neutral-muted text-center leading-relaxed">
-                  No saved doubt threads yet. Ask your first question on the right and it will be saved here permanently.
-                </div>
-              )}
-
-              {sessions.map((s) => {
-                const isSelected = activeSession?.id === s.id;
-                return (
-                  <div
-                    key={s.id}
-                    onClick={() => loadThreadDetails(s.id, activeUserId)}
-                    className={`group p-3 rounded-xl border cursor-pointer transition-colors ${
-                      isSelected
-                        ? 'bg-forest-surface border-forest/40'
-                        : 'bg-ivory border-neutral-border hover:bg-ivory-warm'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <h4 className="text-xs font-semibold text-charcoal line-clamp-2 leading-relaxed">
-                        {s.title}
-                      </h4>
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteThread(s.id, e)}
-                        className="text-neutral-muted hover:text-status-error opacity-70 group-hover:opacity-100 flex-shrink-0 p-0.5"
-                        title="Delete conversation"
-                      >
-                        <IconTrash size={13} />
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 mt-2 text-[11px] text-neutral-muted">
-                      <span className="truncate">{s.topic || s.targetRole || 'General'}</span>
-                      <Badge variant={isSelected ? 'forest' : 'neutral'} size="sm">
-                        {s.messageCount} msgs
-                      </Badge>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
+            <IconPlus size={15} />
+            <span>New Doubt Chat</span>
+          </button>
         </div>
 
-        {/* Right Main Column: Context Bar + Spaced Chat Area */}
-        <div className="lg:col-span-8 space-y-4">
-          <Card variant="elevated">
-            {/* Subject / Skill Context Controls */}
-            <div className="pb-4 border-b border-neutral-border space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input
-                  label="Target Job / Profession"
-                  value={targetRole}
-                  onChange={(e) => setTargetRole(e.target.value)}
-                  placeholder="e.g. Tax Consultant, UX Designer, Backend Engineer"
-                />
-                <Input
-                  label="Doubt Topic / Required Skill"
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  placeholder="e.g. GST Input Tax Credit, Spring @Transactional, DCF"
-                />
-              </div>
+        <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
+          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-muted">
+            Saved Conversations ({sessions.length})
+          </div>
 
-              {suggestedSkills.length > 0 && (
-                <div>
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-muted block mb-1.5">
-                    Required Skills from Your Job Profile (click to set topic):
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {suggestedSkills.map((sk) => (
-                      <button
-                        key={sk}
-                        type="button"
-                        onClick={() => setTopic(sk)}
-                        className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
-                          topic === sk
-                            ? 'bg-forest text-white border-forest'
-                            : 'bg-ivory text-charcoal border-neutral-border hover:border-forest/50'
-                        }`}
-                      >
-                        {sk}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
+          {isLoading && (
+            <p className="px-2 py-3 text-xs text-neutral-muted">Loading history...</p>
+          )}
 
-            {/* Spaced Conversation Feed */}
-            <div className="my-4 h-[460px] overflow-y-auto px-2 py-3 space-y-6 bg-ivory/70 rounded-xl border border-neutral-border">
-              {messages.length === 0 && !isSending ? (
-                <div className="h-full flex flex-col items-center justify-center text-center px-6">
-                  <div className="w-12 h-12 rounded-2xl bg-forest-surface text-forest flex items-center justify-center mb-3">
-                    <IconBookOpen size={24} />
-                  </div>
-                  <h3 className="text-base font-semibold text-charcoal">
-                    Ask Any Job-Skill Doubt
-                  </h3>
-                  <p className="text-xs text-neutral-muted mt-1.5 max-w-md leading-relaxed">
-                    Choose a required skill chip above or type your own topic, then ask what confuses you. Explanations are cleanly formatted, well-spaced, and saved automatically to MySQL.
+          {!isLoading && sessions.length === 0 && (
+            <p className="px-2 py-3 text-xs text-neutral-muted leading-relaxed">
+              Your doubt-solving conversations are saved here automatically.
+            </p>
+          )}
+
+          {sessions.map((s) => {
+            const isSelected = activeSession?.id === s.id;
+            return (
+              <div
+                key={s.id}
+                onClick={() => loadThreadDetails(s.id, activeUserId)}
+                className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl cursor-pointer transition-colors ${
+                  isSelected
+                    ? 'bg-white border border-forest/30 text-charcoal shadow-subtle'
+                    : 'text-neutral-muted hover:bg-white/70 hover:text-charcoal border border-transparent'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium truncate text-charcoal">{s.title}</p>
+                  <p className="text-[10px] text-neutral-muted mt-0.5 truncate">
+                    {s.messageCount} messages
                   </p>
                 </div>
-              ) : (
-                messages.map((msg) =>
-                  msg.senderRole === 'USER' ? (
-                    <div key={msg.id} className="flex justify-end px-2">
-                      <div className="max-w-[82%] bg-forest text-white rounded-2xl rounded-tr-sm px-5 py-3.5 shadow-subtle space-y-1.5">
-                        {msg.topic && (
-                          <span className="text-[10px] uppercase tracking-wider text-white/75 font-semibold block">
-                            Topic: {msg.topic}
-                          </span>
-                        )}
-                        <p className="text-sm leading-7 whitespace-pre-wrap">{msg.content}</p>
-                      </div>
+                <button
+                  type="button"
+                  onClick={(e) => handleDeleteThread(s.id, e)}
+                  className="opacity-0 group-hover:opacity-100 text-neutral-muted hover:text-status-error p-1 transition-opacity flex-shrink-0"
+                  title="Delete chat"
+                >
+                  <IconTrash size={13} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </aside>
+
+      {/* Main Chatbot Panel */}
+      <section className="flex-1 flex flex-col bg-white min-w-0">
+        {/* Minimal Top Header */}
+        <header className="px-5 py-3.5 border-b border-neutral-border flex items-center justify-between gap-3 bg-white">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-forest-surface text-forest flex items-center justify-center flex-shrink-0">
+              <IconSparkles size={16} />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-sm font-semibold text-charcoal truncate">
+                {activeSession ? activeSession.title : 'AI Powered Doubt Solving'}
+              </h1>
+              <p className="text-[11px] text-neutral-muted truncate">
+                Automatically tailored to your resume &amp; target job
+                {targetRole ? ` (${targetRole})` : ''}
+              </p>
+            </div>
+          </div>
+        </header>
+
+        {/* Scrollable Chat Messages Area */}
+        <div className="flex-1 overflow-y-auto px-4 md:px-8 py-6">
+          {messages.length === 0 && !optimisticUserMsg ? (
+            <div className="h-full max-w-2xl mx-auto flex flex-col items-center justify-center text-center px-4">
+              <div className="w-12 h-12 rounded-2xl bg-forest-surface text-forest flex items-center justify-center mb-4">
+                <IconSparkles size={24} />
+              </div>
+              <h2 className="text-xl font-serif font-bold text-charcoal">
+                Ask any doubt for your target job
+              </h2>
+              <p className="text-sm text-neutral-muted mt-2 max-w-md leading-relaxed">
+                I automatically understand your uploaded resume, target role, and required skills—just ask naturally and your chat stays saved across refreshes.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-6 w-full text-left">
+                {[
+                  'Explain the most important skill gap from my resume for this job',
+                  'Walk me through a tricky real-world concept needed for my target role',
+                  'Give me a step-by-step example I can discuss in interviews',
+                ].map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => handleSendDoubt(prompt)}
+                    className="p-3 rounded-xl border border-neutral-border bg-ivory/60 hover:bg-ivory hover:border-forest/40 text-xs text-charcoal leading-relaxed transition-colors text-left"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="max-w-3xl mx-auto space-y-6">
+              {messages.map((msg) =>
+                msg.senderRole === 'USER' ? (
+                  <div key={msg.id} className="flex justify-end">
+                    <div className="max-w-[80%] bg-forest text-white rounded-2xl rounded-br-sm px-4 py-3 text-[14.5px] leading-relaxed whitespace-pre-wrap shadow-subtle">
+                      {msg.content}
                     </div>
-                  ) : (
-                    <div key={msg.id} className="flex items-start gap-3 px-2">
-                      <div className="w-8 h-8 rounded-full bg-saffron text-white flex items-center justify-center text-xs font-bold flex-shrink-0 mt-1">
-                        AI
-                      </div>
-                      <div className="flex-1 bg-white border border-neutral-border rounded-2xl rounded-tl-sm px-6 py-5 shadow-subtle">
-                        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-neutral-border/70">
-                          <span className="text-xs font-bold uppercase tracking-wider text-forest flex items-center gap-1.5">
-                            <IconSparkles size={13} />
-                            AI Mentor Explanation
-                          </span>
-                          {msg.topic && (
-                            <Badge variant="neutral" size="sm">
-                              {msg.topic}
-                            </Badge>
-                          )}
-                        </div>
-                        <FormattedMentorMessage content={msg.content} />
-                      </div>
+                  </div>
+                ) : (
+                  <div key={msg.id} className="flex items-start gap-3.5">
+                    <div className="w-8 h-8 rounded-full bg-saffron text-white flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
+                      AI
                     </div>
-                  )
+                    <div className="flex-1 min-w-0 pt-0.5">
+                      <FormattedMentorMessage content={msg.content} />
+                    </div>
+                  </div>
                 )
               )}
 
+              {optimisticUserMsg && (
+                <div className="flex justify-end">
+                  <div className="max-w-[80%] bg-forest text-white rounded-2xl rounded-br-sm px-4 py-3 text-[14.5px] leading-relaxed whitespace-pre-wrap shadow-subtle">
+                    {optimisticUserMsg}
+                  </div>
+                </div>
+              )}
+
               {isSending && (
-                <div className="flex items-start gap-3 px-2">
-                  <div className="w-8 h-8 rounded-full bg-forest text-white flex items-center justify-center text-xs font-bold flex-shrink-0">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-8 h-8 rounded-full bg-saffron text-white flex items-center justify-center text-xs font-bold flex-shrink-0">
                     AI
                   </div>
-                  <div className="bg-white border border-neutral-border rounded-2xl rounded-tl-sm px-5 py-4 text-xs text-neutral-muted italic shadow-subtle">
-                    Preparing a clear, step-by-step explanation for your doubt...
+                  <div className="bg-ivory border border-neutral-border rounded-2xl px-4 py-3 text-xs text-neutral-muted italic">
+                    Thinking...
                   </div>
                 </div>
               )}
 
               <div ref={chatEndRef} />
             </div>
+          )}
+        </div>
 
-            {/* Bottom Doubt Input Composer */}
-            <div className="space-y-3 pt-2 border-t border-neutral-border">
-              <Textarea
-                label="Ask Your Doubt"
-                placeholder="Type what you want explained clearly (e.g. 'How does Input Tax Credit reversal work under Rule 42?' or 'Explain optimistic vs pessimistic locking with an example')..."
-                rows={3}
+        {/* Clean Bottom Chat Composer */}
+        <div className="p-4 border-t border-neutral-border bg-white">
+          <div className="max-w-3xl mx-auto space-y-2">
+            {errorMsg && (
+              <div className="px-3 py-2 rounded-lg bg-status-error-bg text-status-error text-xs">
+                {errorMsg}
+              </div>
+            )}
+
+            <div className="flex items-end gap-2 rounded-2xl border border-neutral-border bg-ivory/60 px-3.5 py-2.5 focus-within:border-forest focus-within:bg-white focus-within:ring-2 focus-within:ring-forest/15 transition-all">
+              <textarea
+                rows={1}
                 value={questionInput}
                 onChange={(e) => setQuestionInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -485,30 +405,25 @@ export const DoubtSolvingPage: React.FC = () => {
                     handleSendDoubt();
                   }
                 }}
-                helperText="Press Enter to send (Shift+Enter for new line). Your chat is automatically saved in the database."
+                placeholder="Ask any doubt about the skills or concepts needed for your job..."
+                className="flex-1 bg-transparent text-sm text-charcoal placeholder:text-neutral-muted focus:outline-none resize-none max-h-36 py-1 leading-relaxed"
               />
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-neutral-muted">
-                  {activeSession
-                    ? `Continuing Thread #${activeSession.id}`
-                    : 'Starting a new saved doubt thread'}
-                </span>
-                <Button
-                  size="md"
-                  variant="primary"
-                  isLoading={isSending}
-                  disabled={!questionInput.trim()}
-                  onClick={handleSendDoubt}
-                  icon={<IconSend size={15} />}
-                >
-                  Solve My Doubt
-                </Button>
-              </div>
+              <button
+                type="button"
+                disabled={!questionInput.trim() || isSending}
+                onClick={() => handleSendDoubt()}
+                className="w-9 h-9 rounded-xl bg-forest text-white flex items-center justify-center hover:bg-forest-dark disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex-shrink-0"
+                title="Send message"
+              >
+                <IconSend size={15} />
+              </button>
             </div>
-          </Card>
+            <p className="text-[11px] text-center text-neutral-muted">
+              Press Enter to send · Shift+Enter for new line · Chats are saved automatically
+            </p>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };
