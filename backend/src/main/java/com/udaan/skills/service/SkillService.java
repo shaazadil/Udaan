@@ -6,11 +6,15 @@ import com.udaan.ai.client.GroqClient;
 import com.udaan.career.entity.JobRequirement;
 import com.udaan.career.repository.JobRepository;
 import com.udaan.career.repository.JobRequirementRepository;
+import com.udaan.config.CacheConfig;
 import com.udaan.profile.entity.User;
 import com.udaan.profile.repository.UserRepository;
 import com.udaan.skills.dto.SkillDtos.*;
 import com.udaan.skills.entity.*;
 import com.udaan.skills.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +34,7 @@ public class SkillService {
     private final JobRequirementRepository jobRequirementRepository;
     private final GroqClient groqClient;
     private final ObjectMapper objectMapper;
+    private final CacheManager cacheManager;
 
     public SkillService(SkillRepository skillRepository,
                         UserSkillRepository userSkillRepository,
@@ -41,6 +46,23 @@ public class SkillService {
                         JobRequirementRepository jobRequirementRepository,
                         GroqClient groqClient,
                         ObjectMapper objectMapper) {
+        this(skillRepository, userSkillRepository, roadmapRepository, milestoneRepository,
+                projectRepository, userRepository, jobRepository, jobRequirementRepository,
+                groqClient, objectMapper, null);
+    }
+
+    @Autowired
+    public SkillService(SkillRepository skillRepository,
+                        UserSkillRepository userSkillRepository,
+                        LearningRoadmapRepository roadmapRepository,
+                        RoadmapMilestoneRepository milestoneRepository,
+                        ProjectRepository projectRepository,
+                        UserRepository userRepository,
+                        JobRepository jobRepository,
+                        JobRequirementRepository jobRequirementRepository,
+                        GroqClient groqClient,
+                        ObjectMapper objectMapper,
+                        CacheManager cacheManager) {
         this.skillRepository = skillRepository;
         this.userSkillRepository = userSkillRepository;
         this.roadmapRepository = roadmapRepository;
@@ -51,10 +73,29 @@ public class SkillService {
         this.jobRequirementRepository = jobRequirementRepository;
         this.groqClient = groqClient;
         this.objectMapper = objectMapper;
+        this.cacheManager = cacheManager;
     }
 
+    @SuppressWarnings("unchecked")
     public List<Skill> getAllSkills() {
+        if (cacheManager != null) {
+            Cache cache = cacheManager.getCache(CacheConfig.CACHE_SKILLS_CATALOG);
+            if (cache != null) {
+                List<Skill> cached = cache.get("all", List.class);
+                if (cached != null) return cached;
+                List<Skill> fresh = Collections.unmodifiableList(skillRepository.findAll());
+                cache.put("all", fresh);
+                return fresh;
+            }
+        }
         return skillRepository.findAll();
+    }
+
+    private void evictSkillsCatalog() {
+        if (cacheManager != null) {
+            Cache cache = cacheManager.getCache(CacheConfig.CACHE_SKILLS_CATALOG);
+            if (cache != null) cache.evict("all");
+        }
     }
 
     public List<UserSkill> getUserSkills(Long userId) {
@@ -67,7 +108,11 @@ public class SkillService {
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
 
         Skill skill = skillRepository.findByNameIgnoreCase(req.getSkillName())
-                .orElseGet(() -> skillRepository.save(new Skill(req.getSkillName(), req.getCategory(), "Custom skill")));
+                .orElseGet(() -> {
+                    Skill saved = skillRepository.save(new Skill(req.getSkillName(), req.getCategory(), "Custom skill"));
+                    evictSkillsCatalog();
+                    return saved;
+                });
 
         Optional<UserSkill> existing = userSkillRepository.findByUserIdAndSkillId(userId, skill.getId());
         UserSkill us;
@@ -126,19 +171,31 @@ public class SkillService {
                 }
             }
             if (targetExpected.isEmpty() && user.getTargetRole() != null && !user.getTargetRole().isBlank()) {
-                String aiResp = groqClient.generateChatCompletion(
-                        "List 6 essential core competencies required for the role '" + user.getTargetRole() + "' in ANY industry. Return ONLY a JSON array of strings.",
-                        "Role: " + user.getTargetRole(),
-                        "SKILL", "ROLE_COMPETENCY_LOOKUP", user);
-                String clean = groqClient.extractJsonBlock(aiResp);
-                if (clean != null && clean.startsWith("[")) {
-                    try {
-                        JsonNode arr = objectMapper.readTree(clean);
-                        for (JsonNode n : arr) {
-                            String val = n.asText("").trim();
-                            if (!val.isBlank()) targetExpected.add(val);
-                        }
-                    } catch (Exception ignored) {}
+                String normalizedRoleKey = user.getTargetRole().trim().toLowerCase();
+                Cache roleCache = cacheManager != null ? cacheManager.getCache(CacheConfig.CACHE_ROLE_COMPETENCIES) : null;
+                @SuppressWarnings("unchecked")
+                List<String> cachedRoles = roleCache != null ? roleCache.get(normalizedRoleKey, List.class) : null;
+
+                if (cachedRoles != null && !cachedRoles.isEmpty()) {
+                    targetExpected.addAll(cachedRoles);
+                } else {
+                    String aiResp = groqClient.generateChatCompletion(
+                            "List 6 essential core competencies required for the role '" + user.getTargetRole() + "' in ANY industry. Return ONLY a JSON array of strings.",
+                            "Role: " + user.getTargetRole(),
+                            "SKILL", "ROLE_COMPETENCY_LOOKUP", user);
+                    String clean = groqClient.extractJsonBlock(aiResp);
+                    if (clean != null && clean.startsWith("[")) {
+                        try {
+                            JsonNode arr = objectMapper.readTree(clean);
+                            for (JsonNode n : arr) {
+                                String val = n.asText("").trim();
+                                if (!val.isBlank()) targetExpected.add(val);
+                            }
+                            if (roleCache != null && !targetExpected.isEmpty()) {
+                                roleCache.put(normalizedRoleKey, List.copyOf(targetExpected));
+                            }
+                        } catch (Exception ignored) {}
+                    }
                 }
             }
 
@@ -260,7 +317,11 @@ public class SkillService {
     private Skill findOrCreateSkill(String rawName, String category, String description) {
         String cleanName = truncate(rawName != null && !rawName.isBlank() ? rawName.trim() : "General Competency", 95);
         return skillRepository.findByNameIgnoreCase(cleanName)
-                .orElseGet(() -> skillRepository.save(new Skill(cleanName, truncate(category, 75), truncate(description, 490))));
+                .orElseGet(() -> {
+                    Skill saved = skillRepository.save(new Skill(cleanName, truncate(category, 75), truncate(description, 490)));
+                    evictSkillsCatalog();
+                    return saved;
+                });
     }
 
     private String truncate(String val, int maxLen) {

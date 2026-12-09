@@ -3,11 +3,15 @@ package com.udaan.knowledge.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.udaan.ai.client.GroqClient;
+import com.udaan.config.CacheConfig;
 import com.udaan.knowledge.dto.KnowledgeDtos.*;
 import com.udaan.knowledge.entity.*;
 import com.udaan.knowledge.repository.*;
 import com.udaan.profile.entity.User;
 import com.udaan.profile.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +26,7 @@ public class KnowledgeService {
     private final UserRepository userRepository;
     private final GroqClient groqClient;
     private final ObjectMapper objectMapper;
+    private final CacheManager cacheManager;
 
     public KnowledgeService(DocumentRepository documentRepository,
                             DocumentChunkRepository chunkRepository,
@@ -29,12 +34,24 @@ public class KnowledgeService {
                             UserRepository userRepository,
                             GroqClient groqClient,
                             ObjectMapper objectMapper) {
+        this(documentRepository, chunkRepository, tagRepository, userRepository, groqClient, objectMapper, null);
+    }
+
+    @Autowired
+    public KnowledgeService(DocumentRepository documentRepository,
+                            DocumentChunkRepository chunkRepository,
+                            TagRepository tagRepository,
+                            UserRepository userRepository,
+                            GroqClient groqClient,
+                            ObjectMapper objectMapper,
+                            CacheManager cacheManager) {
         this.documentRepository = documentRepository;
         this.chunkRepository = chunkRepository;
         this.tagRepository = tagRepository;
         this.userRepository = userRepository;
         this.groqClient = groqClient;
         this.objectMapper = objectMapper;
+        this.cacheManager = cacheManager;
     }
 
     public List<DocumentResponse> getUserDocuments(Long userId) {
@@ -52,8 +69,26 @@ public class KnowledgeService {
         return mapToDocumentResponse(d);
     }
 
+    @SuppressWarnings("unchecked")
     public List<Tag> getAllTags() {
+        if (cacheManager != null) {
+            Cache cache = cacheManager.getCache(CacheConfig.CACHE_KNOWLEDGE_TAGS);
+            if (cache != null) {
+                List<Tag> cached = cache.get("all", List.class);
+                if (cached != null) return cached;
+                List<Tag> fresh = Collections.unmodifiableList(tagRepository.findAll());
+                cache.put("all", fresh);
+                return fresh;
+            }
+        }
         return tagRepository.findAll();
+    }
+
+    private void evictKnowledgeTags() {
+        if (cacheManager != null) {
+            Cache cache = cacheManager.getCache(CacheConfig.CACHE_KNOWLEDGE_TAGS);
+            if (cache != null) cache.evict("all");
+        }
     }
 
     @Transactional
@@ -81,7 +116,11 @@ public class KnowledgeService {
             for (String tName : req.getTags()) {
                 if (!tName.isBlank()) {
                     Tag tag = tagRepository.findByNameIgnoreCase(tName.trim())
-                            .orElseGet(() -> tagRepository.save(new Tag(tName.trim())));
+                            .orElseGet(() -> {
+                                Tag saved = tagRepository.save(new Tag(tName.trim()));
+                                evictKnowledgeTags();
+                                return saved;
+                            });
                     tags.add(tag);
                 }
             }

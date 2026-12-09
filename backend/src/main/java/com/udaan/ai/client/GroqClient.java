@@ -7,9 +7,12 @@ import com.udaan.ai.repository.AiInteractionRepository;
 import com.udaan.profile.entity.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.*;
@@ -18,6 +21,8 @@ import java.util.*;
 public class GroqClient {
 
     private static final Logger log = LoggerFactory.getLogger(GroqClient.class);
+    private static final String FALLBACK_MODEL = "llama-3.3-70b-versatile";
+    private static final long MAX_RETRY_AFTER_MS = 1500L;
 
     @Value("${groq.api.key:}")
     private String apiKey;
@@ -33,7 +38,18 @@ public class GroqClient {
     private final AiInteractionRepository aiInteractionRepository;
 
     public GroqClient(ObjectMapper objectMapper, AiInteractionRepository aiInteractionRepository) {
-        this.restTemplate = new RestTemplate();
+        this(objectMapper, aiInteractionRepository, 30000);
+    }
+
+    @Autowired
+    public GroqClient(ObjectMapper objectMapper,
+                      AiInteractionRepository aiInteractionRepository,
+                      @Value("${groq.api.timeout:30000}") int apiTimeoutMs) {
+        int safeTimeout = Math.max(3000, apiTimeoutMs);
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Math.min(safeTimeout, 10000));
+        requestFactory.setReadTimeout(safeTimeout);
+        this.restTemplate = new RestTemplate(requestFactory);
         this.objectMapper = objectMapper;
         this.aiInteractionRepository = aiInteractionRepository;
     }
@@ -56,28 +72,41 @@ public class GroqClient {
 
         try {
             return invokeGroqModel(activeKey, defaultModel, systemPrompt, userPrompt, module, operationType, user, startTime);
-        } catch (org.springframework.web.client.HttpClientErrorException.TooManyRequests rateEx) {
-            String fallbackModel = "llama-3.3-70b-versatile";
-            if (!fallbackModel.equalsIgnoreCase(defaultModel)) {
-                log.warn("Groq TPM rate limit hit on [{}]; retrying with fallback model [{}]", defaultModel, fallbackModel);
-                try {
-                    return invokeGroqModel(activeKey, fallbackModel, systemPrompt, userPrompt, module, operationType, user, startTime);
-                } catch (Exception retryEx) {
-                    long duration = System.currentTimeMillis() - startTime;
-                    log.error("Groq fallback model invocation failed for [{}]: {}", operationType, retryEx.getMessage());
-                    recordInteraction(user, module, operationType, fallbackModel, (int) duration, "ERROR", retryEx.getMessage());
-                    return null;
-                }
+        } catch (HttpClientErrorException.TooManyRequests rateEx) {
+            pauseForRetryAfter(rateEx.getResponseHeaders());
+            String retryModel = !FALLBACK_MODEL.equalsIgnoreCase(defaultModel) ? FALLBACK_MODEL : defaultModel;
+            log.warn("Groq TPM/RPM rate limit hit on [{}]; retrying with [{}]", defaultModel, retryModel);
+            try {
+                return invokeGroqModel(activeKey, retryModel, systemPrompt, userPrompt, module, operationType, user, startTime);
+            } catch (Exception retryEx) {
+                long duration = System.currentTimeMillis() - startTime;
+                log.error("Groq retry invocation failed for [{}]: {}", operationType, retryEx.getMessage());
+                recordInteraction(user, module, operationType, retryModel, (int) duration, "ERROR", retryEx.getMessage());
+                return null;
             }
-            long duration = System.currentTimeMillis() - startTime;
-            log.error("Groq API rate limited for operation [{}]: {}", operationType, rateEx.getMessage());
-            recordInteraction(user, module, operationType, defaultModel, (int) duration, "ERROR", rateEx.getMessage());
-            return null;
         } catch (Exception ex) {
             long duration = System.currentTimeMillis() - startTime;
             log.error("Groq API invocation failed for operation [{}]: {}", operationType, ex.getMessage());
             recordInteraction(user, module, operationType, defaultModel, (int) duration, "ERROR", ex.getMessage());
             return null;
+        }
+    }
+
+    private void pauseForRetryAfter(HttpHeaders headers) {
+        long waitMs = 400L;
+        if (headers != null) {
+            String retryAfter = headers.getFirst(HttpHeaders.RETRY_AFTER);
+            if (retryAfter != null) {
+                try {
+                    long parsedMs = (long) (Double.parseDouble(retryAfter.trim()) * 1000L);
+                    waitMs = Math.max(200L, Math.min(parsedMs, MAX_RETRY_AFTER_MS));
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        try {
+            Thread.sleep(waitMs);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -104,7 +133,12 @@ public class GroqClient {
 
         if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
             JsonNode root = objectMapper.readTree(response.getBody());
-            String content = root.path("choices").get(0).path("message").path("content").asText();
+            JsonNode choices = root.path("choices");
+            if (!choices.isArray() || choices.isEmpty()) {
+                recordInteraction(user, module, operationType, modelName, (int) duration, "ERROR", "Empty choices array in Groq response");
+                return null;
+            }
+            String content = choices.path(0).path("message").path("content").asText(null);
             recordInteraction(user, module, operationType, modelName, (int) duration, "SUCCESS", null);
             return content;
         } else {
